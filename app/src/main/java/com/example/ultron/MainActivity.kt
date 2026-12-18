@@ -78,7 +78,8 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
         val savedMemories = prefs.getStringSet("memories", emptySet())?.toMutableSet() ?: mutableSetOf()
         val reply = when {
             lower.startsWith("remember ") || lower.startsWith("remember that ") -> {
-                val item = text.substringAfter("remember", "").trim().removePrefix("that").trim().trimEnd('.', ' ')
+                val remainder = text.dropWhile { !it.isWhitespace() }.trim()
+                val item = (if (remainder.startsWith("that", ignoreCase = true)) remainder.drop(4).trim() else remainder).trimEnd('.', ' ')
                 if (item.isBlank()) "Tell me what you want me to remember."
                 else {
                     savedMemories.add(item)
