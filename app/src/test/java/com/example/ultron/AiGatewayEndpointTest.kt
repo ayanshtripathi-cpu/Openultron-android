@@ -46,4 +46,14 @@ class AiGatewayEndpointTest {
         assertEquals(listOf("claude-test"),
             UltronAiGateway.parseModelIds(AiProvider.CLAUDE, payload))
     }
+    @Test fun localOnlyPreviewsAreExcludedFromHistoryAndAiContext() {
+        val filePreview = "ULTRON: File preview (local only; not sent to AI):\\nprivate text"
+        val clipboardPreview = "ULTRON: Clipboard preview (local only; not saved or sent to AI):\\nprivate text"
+        assertFalse(shouldPersistChatMessage(filePreview))
+        assertFalse(shouldPersistChatMessage(clipboardPreview))
+        assertFalse(shouldIncludeInAiHistory(filePreview))
+        assertFalse(shouldIncludeInAiHistory(clipboardPreview))
+        assertTrue(shouldPersistChatMessage("YOU: hello"))
+        assertTrue(shouldIncludeInAiHistory("ULTRON: normal answer"))
+    }
 }
