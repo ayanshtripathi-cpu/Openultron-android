@@ -143,12 +143,14 @@ object UltronLocalAi {
                 engine = candidate
                 conversation = newConversation
             }
-            val recentContext = history.takeLast(8).joinToString("\n") { line ->
-                val cleaned = line.take(600)
-                cleaned
-            }
-            val fullPrompt = if (recentContext.isBlank()) prompt else
-                "Recent conversation context (oldest first):\n$recentContext\n\nCurrent user message:\n$prompt"
+            val recentContext = history.takeLast(8).joinToString("\n") { line -> line.take(600) }
+            val offlineKnowledge = UltronKnowledge.findRelevant(appContext, prompt)
+            val promptParts = listOf(
+                recentContext.takeIf { it.isNotBlank() }?.let { "Recent conversation context (oldest first):\n$it" },
+                offlineKnowledge.takeIf { it.isNotBlank() },
+                "Current user message:\n$prompt"
+            ).filterNotNull()
+            val fullPrompt = promptParts.joinToString("\n\n")
             val answer = checkNotNull(conversation).sendMessage(fullPrompt).toString().trim()
             answer.ifBlank { "The local model returned an empty response. Please try again." }
         }.get()
