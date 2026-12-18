@@ -93,7 +93,7 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
     fun replyTo(text: String) {
         val lower = text.lowercase(Locale.getDefault()).trim()
         val savedMemories = prefs.getStringSet("memories", emptySet())?.toMutableSet() ?: mutableSetOf()
-        val reply = when {
+        val reply = UltronAndroidTools.handle(context, text) ?: when {
             lower.startsWith("search for ") || lower.startsWith("search ") || lower.startsWith("google ") -> {
                 val query = when {
                     lower.startsWith("search for ") -> text.substring(11).trim()
@@ -217,7 +217,7 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
             "time" in lower -> "The time is " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
             "date" in lower || "today" in lower -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
             "hello" in lower || lower == "hi" || lower.startsWith("hey") -> "Hello. ULTRON is online and ready."
-            "help" in lower -> "I can search the web, open supported apps, control media volume, check battery level, tell you the time and date, save and recall local memories, speak replies, create reminders, and switch voice language with 'language hindi' or 'language english'. Try: search for space news, open YouTube, remind me in 5 minutes to stretch, or remember that I prefer short answers."
+            "help" in lower -> "I can search the web, open supported apps, control media volume, check battery level, tell you the time and date, save and recall local memories, speak replies, create reminders, switch voice language, open email drafts and calendar event forms, set alarms, and open map directions. Try: search for space news, open YouTube, draft email to someone@example.com subject Hello body Hi there, add calendar event Science project, set alarm for 7:30 am, or directions to the library."
             else -> "__AI_REQUEST__"
         }
         if (reply == "__AI_REQUEST__") {
