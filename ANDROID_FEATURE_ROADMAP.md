@@ -10,7 +10,7 @@ This project is an Android-native adaptation of [OpenUltron](https://github.com/
 - English (India) and Hindi speech-language selection.
 - Local saved memories with commands to add, view, and clear them.
 - App launching for supported installed apps, Android Settings, web search, battery and media-volume commands.
-- Relative reminders using Android AlarmManager and notification permission.
+- Relative reminders using Android AlarmManager and notification permission.\n- Android-native email composition (opens a draft; never auto-sends).\n- Calendar event form launch (user reviews and saves).\n- Alarm creation through the installed Clock app.\n- Turn-by-turn navigation handoff to Maps or a browser.
 - Configurable OpenAI-compatible chat endpoint and model.
 - API key encrypted at rest using Android Keystore (AES-GCM).
 
@@ -23,11 +23,11 @@ This project is an Android-native adaptation of [OpenUltron](https://github.com/
 | Hands-free wake word | Explicit opt-in foreground microphone service with visible notification | Pending; Android background limits apply |
 | Voice ID | On-device speaker verification with enrollment and delete controls | Pending; privacy and performance review |
 | Voice HUD / orb | In-app animated assistant states and optional Android overlay only after permission | Basic in-app orb; richer states pending |
-| Instant device actions | Android intents and supported system APIs | Partial |
+| Instant device actions | Android intents and supported system APIs | Partial: app launch, volume, battery, alarm, navigation |
 | Memory | Local persistent memory with edit/delete controls | Basic command-based memory |
 | Web search and weather | Browser search first; structured results when a safe provider is configured | Browser search only |
 | Reminders and morning brief | AlarmManager/WorkManager notifications and scheduled summaries | Relative reminders only |
-| Gmail and Calendar | Official Android account/provider flows with explicit consent and minimal scopes | Pending |
+| Gmail and Calendar | Android email compose and Calendar insert intents | Compose/event handoff implemented; inbox reading and sync pending |
 | File and clipboard tools | Android Storage Access Framework and user-initiated clipboard access | Pending |
 | Screen understanding | Android MediaProjection consent flow; capture only while visibly active | Pending |
 | Camera vision | CameraX preview and one-frame-at-a-time user-triggered analysis | Pending |
