@@ -80,10 +80,10 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
         val savedMemories = prefs.getStringSet("memories", emptySet())?.toMutableSet() ?: mutableSetOf()
         val reply = when {
             lower.startsWith("search for ") || lower.startsWith("search ") || lower.startsWith("google ") -> {
-                val query = text.substringAfter(" ", "").let { first ->
-                    if (lower.startsWith("search for ")) text.substring(11).trim()
-                    else if (lower.startsWith("search ")) text.substring(7).trim()
-                    else text.substring(7).trim()
+                val query = when {
+                    lower.startsWith("search for ") -> text.substring(11).trim()
+                    lower.startsWith("search ") -> text.substring(7).trim()
+                    else -> text.substring(7).trim()
                 }
                 if (query.isBlank()) "Tell me what you want me to search for."
                 else {
@@ -146,7 +146,7 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
             "time" in lower -> "The time is " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
             "date" in lower || "today" in lower -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
             "hello" in lower || lower == "hi" || lower.startsWith("hey") -> "Hello. ULTRON is online and ready."
-            "help" in lower -> "I can tell you the time and date, save local memories, recall them, speak replies, and create a test reminder. Try: remember that I prefer short answers."
+            "help" in lower -> "I can search the web, open supported apps, tell you the time and date, save and recall local memories, speak replies, and create a test reminder. Try: search for space news, open YouTube, or remember that I prefer short answers."
             else -> "I can handle local commands and saved memories in this model. Connected AI and deeper phone actions are planned for later stages."
         }
         messages.add("YOU: $text")
