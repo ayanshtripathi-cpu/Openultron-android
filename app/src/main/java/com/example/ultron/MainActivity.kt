@@ -5,6 +5,8 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognitionListener
@@ -77,6 +79,52 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
         val lower = text.lowercase(Locale.getDefault()).trim()
         val savedMemories = prefs.getStringSet("memories", emptySet())?.toMutableSet() ?: mutableSetOf()
         val reply = when {
+            lower.startsWith("search for ") || lower.startsWith("search ") || lower.startsWith("google ") -> {
+                val query = text.substringAfter(" ", "").let { first ->
+                    if (lower.startsWith("search for ")) text.substring(11).trim()
+                    else if (lower.startsWith("search ")) text.substring(7).trim()
+                    else text.substring(7).trim()
+                }
+                if (query.isBlank()) "Tell me what you want me to search for."
+                else {
+                    val url = "https://www.google.com/search?q=" + Uri.encode(query)
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    "Opening a web search for: $query"
+                }
+            }
+            "weather" in lower -> {
+                val query = if ("weather" in lower && lower.length > 7) text else "weather"
+                val url = "https://www.google.com/search?q=" + Uri.encode(query)
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "Opening the latest weather information in your browser."
+            }
+            lower.startsWith("open ") -> {
+                val appName = lower.removePrefix("open ").trim()
+                val app = when {
+                    "youtube" in appName -> "com.google.android.youtube"
+                    "gmail" in appName || "mail" == appName -> "com.google.android.gm"
+                    "maps" in appName || "google maps" in appName -> "com.google.android.apps.maps"
+                    "chrome" in appName || "browser" in appName || "internet" in appName -> "com.android.chrome"
+                    "calendar" in appName -> "com.google.android.calendar"
+                    "photos" in appName -> "com.google.android.apps.photos"
+                    "play store" in appName -> "com.android.vending"
+                    else -> null
+                }
+                when {
+                    "settings" in appName -> {
+                        context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        "Opening Android Settings."
+                    }
+                    app != null -> {
+                        val launch = context.packageManager.getLaunchIntentForPackage(app)
+                        if (launch != null) {
+                            context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            "Opening $appName."
+                        } else "I couldn't find $appName on this phone."
+                    }
+                    else -> "I don't have an app shortcut for $appName yet. Try YouTube, Gmail, Maps, Chrome, Calendar, Photos, Play Store, or Settings."
+                }
+            }
             lower.startsWith("remember ") || lower.startsWith("remember that ") -> {
                 val remainder = text.dropWhile { !it.isWhitespace() }.trim()
                 val item = (if (remainder.startsWith("that", ignoreCase = true)) remainder.drop(4).trim() else remainder).trimEnd('.', ' ')
