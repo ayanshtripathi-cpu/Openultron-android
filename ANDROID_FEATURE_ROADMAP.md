@@ -1,0 +1,58 @@
+# ULTRON Android feature roadmap
+
+This project is an Android-native adaptation of [OpenUltron](https://github.com/codeWithNitish01/OpenUltron), not a direct port of its Windows desktop application. Android permissions, background-execution rules, and device resources determine the implementation.
+
+## Implemented in the current app
+
+- Text chat with locally stored conversation history.
+- Push-to-talk speech recognition using the Android speech service.
+- Spoken replies using Android TextToSpeech.
+- English (India) and Hindi speech-language selection.
+- Local saved memories with commands to add, view, and clear them.
+- App launching for supported installed apps, Android Settings, web search, battery and media-volume commands.
+- Relative reminders using Android AlarmManager and notification permission.
+- Configurable OpenAI-compatible chat endpoint and model.
+- API key encrypted at rest using Android Keystore (AES-GCM).
+
+## Planned Android equivalents
+
+| OpenUltron capability | Android adaptation | Status |
+|---|---|---|
+| Free cloud model routing | Configurable compatible provider; provider fallback and model selection | Basic single-provider gateway added; routing pending |
+| Local Ollama fallback | Connect to a user-owned local-network inference host; optional on-device model research | Pending; phone hardware and network constraints |
+| Hands-free wake word | Explicit opt-in foreground microphone service with visible notification | Pending; Android background limits apply |
+| Voice ID | On-device speaker verification with enrollment and delete controls | Pending; privacy and performance review |
+| Voice HUD / orb | In-app animated assistant states and optional Android overlay only after permission | Basic in-app orb; richer states pending |
+| Instant device actions | Android intents and supported system APIs | Partial |
+| Memory | Local persistent memory with edit/delete controls | Basic command-based memory |
+| Web search and weather | Browser search first; structured results when a safe provider is configured | Browser search only |
+| Reminders and morning brief | AlarmManager/WorkManager notifications and scheduled summaries | Relative reminders only |
+| Gmail and Calendar | Official Android account/provider flows with explicit consent and minimal scopes | Pending |
+| File and clipboard tools | Android Storage Access Framework and user-initiated clipboard access | Pending |
+| Screen understanding | Android MediaProjection consent flow; capture only while visibly active | Pending |
+| Camera vision | CameraX preview and one-frame-at-a-time user-triggered analysis | Pending |
+| PC Pilot / desktop automation | Not portable as-is; Android app intents and Accessibility only for transparent, user-enabled workflows | Android-native equivalent pending |
+| Telegram channel | Optional bot integration with explicit account setup | Pending |
+| Safety controls | Confirmation before consequential actions, secret redaction, action history | Basic confirmation/security layer pending |
+
+## Current AI gateway setup
+
+Open **Settings** in the app and enter:
+- API base URL ending in `/v1` (for example, a compatible provider's documented base URL).
+- Exact model identifier supported by that provider.
+- API key supplied by the provider.
+
+The app sends the current prompt to `/chat/completions`. The key is encrypted with Android Keystore before being saved. Do not paste API keys into chats, issues, or public repositories. Removing the key clears the encrypted local copy.
+
+## Build and testing
+
+GitHub Actions builds a debug APK on pushes to `main`. A successful cloud build confirms compilation, not real-device behavior. Each feature still needs testing on the target Motorola phone, especially microphone permissions, notification delivery, battery restrictions, provider compatibility, and Android version differences.
+
+## Compatibility and privacy principles
+
+- No silent microphone or screen capture.
+- Ask for Android permissions at the point a feature is used.
+- Keep personal memories and provider credentials on-device by default.
+- Show a persistent notification for any future foreground listening mode.
+- Require confirmation before sending messages, changing accounts, or performing other consequential actions.
+- Never claim that a command succeeded unless Android or the connected service confirms it.
