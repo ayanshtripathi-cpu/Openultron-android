@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
             }
             tts?.language = locale
             tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "ultron_reply")
-        }) }
+        }, onStopSpeak = { tts?.stop() }) }
     }
 
     override fun onDestroy() {
@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
+private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onStopSpeak: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ultron_chat", Context.MODE_PRIVATE) }
     val messages = remember {
@@ -577,6 +577,14 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
                     Icon(Icons.Default.Mic, contentDescription = "Speak")
                     Spacer(Modifier.width(6.dp))
                     Text(if (listening) "Listening" else "Voice")
+                }
+                Button(onClick = {
+                    speechRecognizer?.cancel()
+                    listening = false
+                    onStopSpeak()
+                    status = "VOICE INPUT / OUTPUT STOPPED"
+                }, modifier = Modifier.weight(0.8f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF424242))) {
+                    Text("Stop")
                 }
                 Button(onClick = { if (draft.isNotBlank()) { val sent = draft.trim(); draft = ""; replyTo(sent) } },
                     modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7A2020))) {
