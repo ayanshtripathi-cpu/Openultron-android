@@ -260,8 +260,23 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
             saveHistory()
             status = "THINKING…"
             val priorHistory = messages.dropLast(2).takeLast(10).toList()
+            val includeMemories = prefs.getBoolean("share_memories_with_ai", false)
+            val queryTerms = text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+"))
+                .filter { it.length > 2 }.toSet()
+            val relevantMemories = if (includeMemories) {
+                savedMemories.map { memory ->
+                    memory to memory.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+"))
+                        .count { it.length > 2 && it in queryTerms }
+                }.filter { it.second > 0 }.sortedByDescending { it.second }.take(5).map { it.first }
+            } else emptyList()
+            val promptForAi = if (relevantMemories.isNotEmpty()) {
+                "Relevant saved memories (use only when helpful):\\n" +
+                    relevantMemories.joinToString("\\n") { "- $it" } +
+                    "\\n\\nUser request: $text"
+            } else text
+            status = if (relevantMemories.isEmpty()) "THINKING…" else "THINKING · ${relevantMemories.size} MEMORIES SHARED"
             Thread {
-                val answer = UltronAiGateway.askWithFallback(context, text, priorHistory)
+                val answer = UltronAiGateway.askWithFallback(context, promptForAi, priorHistory)
                 Handler(Looper.getMainLooper()).post {
                     messages.add("ULTRON: $answer")
                     saveHistory()
@@ -339,6 +354,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
             var endpointDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.endpoint ?: AiProvider.OPENAI.endpoint) }
             var modelDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.model ?: AiProvider.OPENAI.model) }
             var keyDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.apiKey ?: "") }
+            var includeMemories by remember { mutableStateOf(prefs.getBoolean("share_memories_with_ai", false)) }
             AlertDialog(
                 onDismissRequest = { showSettings = false },
                 title = { Text("AI BRAIN · PROVIDERS") },
@@ -366,6 +382,16 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
                         OutlinedTextField(value = modelDraft, onValueChange = { modelDraft = it }, label = { Text("Exact model ID") }, singleLine = true)
                         OutlinedTextField(value = keyDraft, onValueChange = { keyDraft = it }, label = { Text("Provider API key") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                         Text("Configured fallback order: " + (UltronAiGateway.configuredProviders(context).joinToString(" → ") { it.label }.ifBlank { "none yet" }), fontSize = 11.sp, color = Color.LightGray)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Include relevant saved memories", fontSize = 12.sp, color = Color.White)
+                                Text("Off by default. When enabled, matching memories are sent with AI requests.", fontSize = 10.sp, color = Color.LightGray)
+                            }
+                            Switch(checked = includeMemories, onCheckedChange = {
+                                includeMemories = it
+                                prefs.edit().putBoolean("share_memories_with_ai", it).apply()
+                            })
+                        }
                         Text("API usage may cost money. Check provider pricing and get a parent/guardian's help before enabling paid access. Never share keys in chat or GitHub.", fontSize = 11.sp, color = Color(0xFFFFC2A8))
                     }
                 },
