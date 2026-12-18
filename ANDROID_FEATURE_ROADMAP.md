@@ -18,7 +18,7 @@ This project is an Android-native adaptation of [OpenUltron](https://github.com/
 
 | OpenUltron capability | Android adaptation | Status |
 |---|---|---|
-| Free cloud model routing | Configurable compatible provider; provider fallback and model selection | Basic single-provider gateway added; routing pending |
+| Cloud model routing | Provider profiles, editable model IDs, and ordered fallback | Multi-provider routing added; needs device/provider tests |
 | Local Ollama fallback | Connect to a user-owned local-network inference host; optional on-device model research | Pending; phone hardware and network constraints |
 | Hands-free wake word | Explicit opt-in foreground microphone service with visible notification | Pending; Android background limits apply |
 | Voice ID | On-device speaker verification with enrollment and delete controls | Pending; privacy and performance review |
