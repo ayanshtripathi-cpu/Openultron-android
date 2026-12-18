@@ -7,7 +7,8 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
-import java.net.URL\nimport java.util.Locale
+import java.net.URL
+import java.util.Locale
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
