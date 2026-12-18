@@ -150,6 +150,48 @@ object UltronAiGateway {
         return "All configured AI providers failed. " + failures.joinToString(" | ").take(700)
     }
 
+    fun fetchModels(profile: AiProfile): List<String> {
+        require(profile.endpoint.isNotBlank() && profile.apiKey.isNotBlank()) {
+            "Enter an API endpoint and key before loading models."
+        }
+        var connection: HttpURLConnection? = null
+        return try {
+            val url = URL(profile.endpoint.trimEnd('/') + "/models")
+            connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12000
+                readTimeout = 20000
+                setRequestProperty("Accept", "application/json")
+                when (profile.provider.protocol) {
+                    Protocol.OPENAI_COMPATIBLE -> setRequestProperty("Authorization", "Bearer ${profile.apiKey}")
+                    Protocol.ANTHROPIC -> {
+                        setRequestProperty("x-api-key", profile.apiKey)
+                        setRequestProperty("anthropic-version", "2023-06-01")
+                    }
+                    Protocol.GEMINI -> setRequestProperty("x-goog-api-key", profile.apiKey)
+                }
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val payload = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw IllegalStateException("Model list request failed (HTTP $code).")
+            val root = JSONObject(payload)
+            val array = when {
+                root.has("data") -> root.optJSONArray("data")
+                root.has("models") -> root.optJSONArray("models")
+                else -> null
+            } ?: JSONArray()
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id").ifBlank { item.optString("name") }
+                    .removePrefix("models/")
+                id.takeIf { it.isNotBlank() }
+            }.distinct().sorted()
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
     private fun redactSecrets(value: String): String {
         var safe = value
         safe = safe.replace(
