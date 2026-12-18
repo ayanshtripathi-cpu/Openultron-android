@@ -131,7 +131,8 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
     }
 
     fun saveHistory() {
-        prefs.edit().putString("history", messages.takeLast(80).joinToString("\n")).apply()
+        val persistable = messages.filter(::shouldPersistChatMessage).takeLast(80)
+        prefs.edit().putString("history", persistable.joinToString("\n")).apply()
     }
     fun replyTo(text: String) {
         val callMatch = Regex("(?i)^(?:call|dial)\\s+(.+)$").matchEntire(text.trim())
@@ -302,7 +303,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
             messages.add("ULTRON: Thinking…")
             saveHistory()
             status = "THINKING…"
-            val priorHistory = messages.dropLast(2).takeLast(10).toList()
+            val priorHistory = messages.dropLast(2).filter(::shouldIncludeInAiHistory).takeLast(10).toList()
             val includeMemories = prefs.getBoolean("share_memories_with_ai", false)
             val queryTerms = text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+"))
                 .filter { it.length > 2 }.toSet()
