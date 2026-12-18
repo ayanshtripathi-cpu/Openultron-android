@@ -18,7 +18,7 @@ ULTRON is an Android-native adaptation of [OpenUltron](https://github.com/codeWi
 - Turn-by-turn navigation handoff to Maps or a browser.
 - Android Sharesheet text target; shared content is reviewed before sending to AI.
 - User-selected plain-text, Markdown, and CSV file preview through Android Storage Access Framework; content is not automatically sent to AI.
-- Explicit clipboard preview; clipboard text is not automatically persisted or sent to AI.
+- Explicit clipboard preview; clipboard text is not automatically persisted or sent to AI. Local-only file and clipboard previews are now excluded from saved conversation history and cloud AI context.
 - Configurable profiles for OpenAI, Gemini, Claude, Grok, DeepSeek, Mistral, OpenRouter, and custom OpenAI-compatible endpoints.
 - Ordered provider fallback and simple task-category routing. Routing is heuristic, not a model benchmark or parallel multi-model council.
 - Live model catalogue discovery for OpenAI-compatible and Anthropic-style `data` lists, plus Gemini `models` lists; Gemini entries are filtered to models supporting `generateContent`.
@@ -50,7 +50,7 @@ ULTRON is an Android-native adaptation of [OpenUltron](https://github.com/codeWi
 | PC Pilot / desktop automation | Transparent Android-native intents; Accessibility only for clearly disclosed, user-enabled workflows | Not a direct desktop port; Android equivalent pending |
 | Phone calling | Contact/number selection and reviewed Android dialler handoff | Implemented; device/SIM testing pending |
 | AI internet calling | Real-time bidirectional voice connection with explicit call controls | Pending; requires a real-time voice provider and secure backend |
-| Automated tests | JVM tests for AI endpoint security and provider model-list parsing | Added; latest CI run succeeded; device behavior still requires phone testing |
+| Automated tests | JVM tests for AI endpoint security, provider model-list parsing, and local-only preview history exclusion | Added; latest CI run succeeded; device behavior still requires phone testing |
 | Telegram channel | Optional bot integration with explicit account setup | Pending |
 | Action safety | Confirmation for consequential actions and action history | Partial; external compose/forms hand off to Android for review |
 
@@ -60,7 +60,7 @@ ULTRON is an Android-native adaptation of [OpenUltron](https://github.com/codeWi
 - Gemini model identifiers are URL-encoded before request construction.
 - HTTP response bodies are decoded as UTF-8 consistently.
 - Voice cancellation now suppresses late recognition callbacks after the user taps Stop.
-- Unit tests cover endpoint validation and provider model-list parsing. A passing CI run verifies tests and compilation, not live API credentials or on-device behavior.
+- Unit tests cover endpoint validation, provider model-list parsing, and local-only preview exclusion. Test JSON uses a JVM-compatible `org.json` dependency. A passing CI run verifies tests and compilation, not live API credentials or on-device behavior.
 
 ## AI gateway setup
 
