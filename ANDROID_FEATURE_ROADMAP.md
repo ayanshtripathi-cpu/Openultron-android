@@ -10,7 +10,12 @@ This project is an Android-native adaptation of [OpenUltron](https://github.com/
 - English (India) and Hindi speech-language selection.
 - Local saved memories with commands to add, view, and clear them.
 - App launching for supported installed apps, Android Settings, web search, battery and media-volume commands.
-- Relative reminders using Android AlarmManager and notification permission.\n- Android-native email composition (opens a draft; never auto-sends).\n- Calendar event form launch (user reviews and saves).\n- Alarm creation through the installed Clock app.\n- Turn-by-turn navigation handoff to Maps or a browser.\n- Android Sharesheet text target so users can share selected text/articles into ULTRON and review before sending it to AI.
+- Relative reminders using Android AlarmManager and notification permission.
+- Android-native email composition (opens a draft; never auto-sends).
+- Calendar event form launch (user reviews and saves).
+- Alarm creation through the installed Clock app.
+- Turn-by-turn navigation handoff to Maps or a browser.
+- Android Sharesheet text target so users can share selected text/articles into ULTRON and review before sending it to AI.
 - Configurable OpenAI-compatible chat endpoint and model.
 - API key encrypted at rest using Android Keystore (AES-GCM).
 
