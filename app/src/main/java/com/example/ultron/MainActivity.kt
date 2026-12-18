@@ -10,6 +10,7 @@ import android.net.Uri
 import android.media.AudioManager
 import android.content.IntentFilter
 import android.provider.Settings
+import android.provider.ContactsContract
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
@@ -87,6 +88,27 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
     var listening by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (initialPrompt.isNullOrBlank()) "READY" else "SHARED TEXT READY — REVIEW AND SEND") }
     var showSettings by remember { mutableStateOf(false) }
+    var pendingCallNumber by remember { mutableStateOf<String?>(null) }
+    var showCallReview by remember { mutableStateOf(false) }
+
+    val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val contactUri = result.data?.data
+            val number = contactUri?.let { uri ->
+                try {
+                    context.contentResolver.query(uri, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    }
+                } catch (_: Exception) { null }
+            }
+            val digits = number.orEmpty().filter { it.isDigit() }
+            if (digits.length in 7..15) {
+                pendingCallNumber = number!!.filter { it.isDigit() || it == '+' }
+                showCallReview = true
+                status = "CALL READY · REVIEW BEFORE DIALING"
+            } else status = "NO VALID PHONE NUMBER FOUND FOR THAT CONTACT"
+        }
+    }
 
     val textFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -111,6 +133,26 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
         prefs.edit().putString("history", messages.takeLast(80).joinToString("\n")).apply()
     }
     fun replyTo(text: String) {
+        val callMatch = Regex("(?i)^(?:call|dial)\\s+(.+)$").matchEntire(text.trim())
+        if (callMatch != null) {
+            val target = callMatch.groupValues[1].trim()
+            val digits = target.filter { it.isDigit() }
+            val looksLikeNumber = target.all { it.isDigit() || it in "+()- ." } && digits.length in 7..15
+            messages.add("YOU: $text")
+            if (looksLikeNumber) {
+                pendingCallNumber = target.filter { it.isDigit() || it == '+' }
+                showCallReview = true
+                status = "CALL READY · REVIEW BEFORE DIALING"
+                messages.add("ULTRON: I found a phone number. Review it before opening the dialler.")
+            } else {
+                contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+                messages.add("ULTRON: Choose the contact you mean. I'll show the number for review before opening the dialler.")
+                status = "CHOOSE A CONTACT"
+            }
+            saveHistory()
+            return
+        }
+
         val lower = text.lowercase(Locale.getDefault()).trim()
         val savedMemories = prefs.getStringSet("memories", emptySet())?.toMutableSet() ?: mutableSetOf()
         if (lower == "read clipboard" || lower == "show clipboard") {
@@ -251,7 +293,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
             "time" in lower -> "The time is " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
             "date" in lower || "today" in lower -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
             "hello" in lower || lower == "hi" || lower.startsWith("hey") -> "Hello. ULTRON is online and ready."
-            "help" in lower -> "I can search the web, open supported apps, control media volume, check battery level, tell you the time and date, save and recall local memories, speak replies, create reminders, switch voice language, open email drafts and calendar event forms, set alarms, open map directions, read a text file locally, and preview clipboard text without saving or sending it to AI. Try: search for space news, open YouTube, draft email to someone@example.com subject Hello body Hi there, add calendar event Science project, set alarm for 7:30 am, or directions to the library."
+            "help" in lower -> "I can search the web, open supported apps, control media volume, check battery level, tell you the time and date, save and recall local memories, speak replies, create reminders, switch voice language, open email drafts and calendar event forms, set alarms, open map directions, read a text file locally, preview clipboard text without saving or sending it to AI, and prepare phone calls for review. Try: call +1 555 123 4567, search for space news, open YouTube, draft email to someone@example.com subject Hello body Hi there, add calendar event Science project, set alarm for 7:30 am, or directions to the library."
             else -> "__AI_REQUEST__"
         }
         if (reply == "__AI_REQUEST__") {
@@ -348,6 +390,39 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Color(0xFFFF4545), background = Color(0xFF090909), surface = Color(0xFF171717)
     )) {
+        if (showCallReview) {
+            val number = pendingCallNumber.orEmpty()
+            AlertDialog(
+                onDismissRequest = { showCallReview = false; pendingCallNumber = null },
+                title = { Text("ULTRON CALL") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("NORMAL PHONE CALL", color = Color(0xFFFF9999), fontWeight = FontWeight.Bold)
+                        Text("Number to dial: $number")
+                        Text("Method: Android phone dialler. Nothing is called until you confirm in the dialler.")
+                        Divider()
+                        Text("AI INTERNET CALL", color = Color(0xFFFF9999), fontWeight = FontWeight.Bold)
+                        Text("Not connected yet. Live AI calling needs a real-time voice service and secure backend; this option is unavailable until that connection is implemented.")
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val dialIntent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))
+                        showCallReview = false
+                        pendingCallNumber = null
+                        try {
+                            context.startActivity(dialIntent)
+                            status = "ANDROID DIALLER OPENED · CONFIRM THERE"
+                        } catch (_: Exception) {
+                            status = "NO PHONE DIALLER AVAILABLE"
+                        }
+                    }) { Text("REVIEW IN DIALLER") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showCallReview = false; pendingCallNumber = null }) { Text("CANCEL") }
+                }
+            )
+        }
         if (showSettings) {
             var selectedProvider by remember { mutableStateOf(AiProvider.OPENAI) }
             var providerMenu by remember { mutableStateOf(false) }
