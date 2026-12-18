@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.media.AudioManager
@@ -87,12 +88,41 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
     var status by remember { mutableStateOf(if (initialPrompt.isNullOrBlank()) "READY" else "SHARED TEXT READY — REVIEW AND SEND") }
     var showSettings by remember { mutableStateOf(false) }
 
+    val textFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val preview = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
+                    val buffer = CharArray(12000)
+                    val count = reader.read(buffer)
+                    if (count > 0) String(buffer, 0, count) else ""
+                }.orEmpty()
+                messages.add("ULTRON: File preview (local only; not sent to AI):\n" +
+                    if (preview.isBlank()) "The selected file is empty or could not be read as text."
+                    else preview)
+                status = "FILE PREVIEW READY · LOCAL ONLY"
+            } catch (_: Exception) {
+                messages.add("ULTRON: I couldn't read that text file.")
+                status = "FILE READ FAILED"
+            }
+        }
+    }
+
     fun saveHistory() {
         prefs.edit().putString("history", messages.takeLast(80).joinToString("\n")).apply()
     }
     fun replyTo(text: String) {
         val lower = text.lowercase(Locale.getDefault()).trim()
         val savedMemories = prefs.getStringSet("memories", emptySet())?.toMutableSet() ?: mutableSetOf()
+        if (lower == "read clipboard" || lower == "show clipboard") {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clipText = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+            messages.add("YOU: $text")
+            messages.add(if (clipText.isBlank()) "ULTRON: The clipboard is empty."
+                else "ULTRON: Clipboard preview (local only; not saved or sent to AI):\n" + clipText.take(4000))
+            status = "CLIPBOARD PREVIEW · LOCAL ONLY"
+            return
+        }
         val reply = UltronAndroidTools.handle(context, text) ?: when {
             lower.startsWith("search for ") || lower.startsWith("search ") || lower.startsWith("google ") -> {
                 val query = when {
@@ -193,6 +223,10 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
                 prefs.edit().putString("voice_language", "en-IN").apply()
                 "Voice input and speech language set to English India."
             }
+            lower == "read file" || lower == "open text file" || lower == "choose text file" -> {
+                textFilePicker.launch(arrayOf("text/plain", "text/markdown", "text/csv"))
+                "Choose a text file. ULTRON will show a local preview and won't send its contents to AI automatically."
+            }
             lower.startsWith("remind me in ") -> {
                 val match = Regex("(?i)^remind me in (\\d+) (minute|minutes|hour|hours) to (.+)$").matchEntire(text.trim())
                 if (match == null) {
@@ -217,7 +251,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
             "time" in lower -> "The time is " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
             "date" in lower || "today" in lower -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
             "hello" in lower || lower == "hi" || lower.startsWith("hey") -> "Hello. ULTRON is online and ready."
-            "help" in lower -> "I can search the web, open supported apps, control media volume, check battery level, tell you the time and date, save and recall local memories, speak replies, create reminders, switch voice language, open email drafts and calendar event forms, set alarms, and open map directions. Try: search for space news, open YouTube, draft email to someone@example.com subject Hello body Hi there, add calendar event Science project, set alarm for 7:30 am, or directions to the library."
+            "help" in lower -> "I can search the web, open supported apps, control media volume, check battery level, tell you the time and date, save and recall local memories, speak replies, create reminders, switch voice language, open email drafts and calendar event forms, set alarms, open map directions, read a text file locally, and preview clipboard text without saving or sending it to AI. Try: search for space news, open YouTube, draft email to someone@example.com subject Hello body Hi there, add calendar event Science project, set alarm for 7:30 am, or directions to the library."
             else -> "__AI_REQUEST__"
         }
         if (reply == "__AI_REQUEST__") {
