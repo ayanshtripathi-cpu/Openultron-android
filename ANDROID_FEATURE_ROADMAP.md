@@ -10,7 +10,7 @@ This project is an Android-native adaptation of [OpenUltron](https://github.com/
 - English (India) and Hindi speech-language selection.
 - Local saved memories with commands to add, view, and clear them.
 - App launching for supported installed apps, Android Settings, web search, battery and media-volume commands.
-- Relative reminders using Android AlarmManager and notification permission.\n- Android-native email composition (opens a draft; never auto-sends).\n- Calendar event form launch (user reviews and saves).\n- Alarm creation through the installed Clock app.\n- Turn-by-turn navigation handoff to Maps or a browser.
+- Relative reminders using Android AlarmManager and notification permission.\n- Android-native email composition (opens a draft; never auto-sends).\n- Calendar event form launch (user reviews and saves).\n- Alarm creation through the installed Clock app.\n- Turn-by-turn navigation handoff to Maps or a browser.\n- Android Sharesheet text target so users can share selected text/articles into ULTRON and review before sending it to AI.
 - Configurable OpenAI-compatible chat endpoint and model.
 - API key encrypted at rest using Android Keystore (AES-GCM).
 
@@ -25,7 +25,7 @@ This project is an Android-native adaptation of [OpenUltron](https://github.com/
 | Voice HUD / orb | In-app animated assistant states and optional Android overlay only after permission | Basic in-app orb; richer states pending |
 | Instant device actions | Android intents and supported system APIs | Partial: app launch, volume, battery, alarm, navigation |
 | Memory | Local persistent memory with edit/delete controls | Basic command-based memory |
-| Web search and weather | Browser search first; structured results when a safe provider is configured | Browser search only |
+| Web search and weather | Browser search and share-to-assistant context handoff; structured results when a safe provider is configured | Browser search and Android text share target; structured web search pending |
 | Reminders and morning brief | AlarmManager/WorkManager notifications and scheduled summaries | Relative reminders only |
 | Gmail and Calendar | Android email compose and Calendar insert intents | Compose/event handoff implemented; inbox reading and sync pending |
 | File and clipboard tools | Android Storage Access Framework and user-initiated clipboard access | Pending |
