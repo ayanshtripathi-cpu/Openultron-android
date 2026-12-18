@@ -143,11 +143,32 @@ object UltronAiGateway {
         val failures = mutableListOf<String>()
         for (provider in providers) {
             val profile = getProfile(context, provider) ?: continue
-            val result = ask(profile, prompt, history)
+            val result = ask(profile, redactSecrets(prompt), history.map { redactSecrets(it) })
             if (result.first) return "[Auto route: $task · ${provider.label} · ${profile.model}]\n${result.second}"
             failures.add("${provider.label}: ${result.second}")
         }
         return "All configured AI providers failed. " + failures.joinToString(" | ").take(700)
+    }
+
+    private fun redactSecrets(value: String): String {
+        var safe = value
+        safe = safe.replace(
+            Regex("(?i)(api[_-]?key|password|secret|access[_-]?token)\\s*[:=]\\s*[^\\s,;]+"),
+            "$1=[REDACTED]"
+        )
+        safe = safe.replace(
+            Regex("\\b(?:sk-[A-Za-z0-9_-]{12,}|sk-or-v1-[A-Za-z0-9_-]{12,}|nvapi-[A-Za-z0-9_-]{12,})\\b"),
+            "[REDACTED_KEY]"
+        )
+        safe = safe.replace(
+            Regex("(?i)\\b(?:otp|verification code)\\s*[:#-]?\\s*\\d{4,8}\\b"),
+            "[REDACTED_OTP]"
+        )
+        safe = safe.replace(
+            Regex("\\b(?:\\d[ -]?){13,19}\\b"),
+            "[REDACTED_CARD]"
+        )
+        return safe
     }
 
     private fun routeTask(prompt: String): Pair<String, List<AiProvider>> {
