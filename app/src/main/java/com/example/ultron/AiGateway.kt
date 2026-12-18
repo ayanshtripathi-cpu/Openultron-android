@@ -143,18 +143,33 @@ object UltronAiGateway {
     }
 
     fun askWithFallback(context: Context, prompt: String, history: List<String> = emptyList()): String {
+        var localFailure: String? = null
+        if (UltronLocalAi.isModelDownloaded(context)) {
+            try {
+                return "[Local AI · Qwen3-0.6B · on-device]\n" + UltronLocalAi.ask(context, prompt)
+            } catch (error: Exception) {
+                localFailure = error.cause?.message ?: error.message ?: "Local model could not start."
+            }
+        }
         val configured = configuredProviders(context)
-        if (configured.isEmpty()) return "AI is not configured. Open Settings, choose a provider, and add its exact model ID and API key. API access may have usage charges; check with a parent or guardian before enabling a paid service."
+        if (configured.isEmpty()) {
+            return if (localFailure != null) {
+                "The local model is installed but couldn't run: $localFailure"
+            } else {
+                "No AI model is configured yet. Open Settings and download the optional 614 MB on-device model. It needs no API key and works offline after download."
+            }
+        }
         val (task, preferred) = routeTask(prompt)
         val providers = (preferred + configured).distinct().filter { it in configured }
         val failures = mutableListOf<String>()
+        if (localFailure != null) failures.add("Local AI: $localFailure")
         for (provider in providers) {
             val profile = getProfile(context, provider) ?: continue
             val result = ask(profile, redactSecrets(prompt), history.map { redactSecrets(it) }, context)
             if (result.first) return "[Auto route: $task · ${provider.label} · ${profile.model}]\n${result.second}"
             failures.add("${provider.label}: ${result.second}")
         }
-        return "All configured AI providers failed. " + failures.joinToString(" | ").take(700)
+        return "All available AI options failed. " + failures.joinToString(" | ").take(700)
     }
 
     internal fun parseModelIds(provider: AiProvider, payload: String): List<String> {
