@@ -27,6 +27,7 @@ ULTRON is an Android-native adaptation of [OpenUltron](https://github.com/codeWi
 - OpenAI-compatible function calling for three read-only tools: device time, date, and battery level.
 - Reviewed phone-call handoff: accepts a phone number or opens Android's contact picker, displays the selected number for review, then opens ACTION_DIAL; ULTRON never places the call directly.
 - AI gateway now rejects non-HTTPS or malformed provider endpoints before sending credentials; HTTP requests explicitly declare JSON/UTF-8 headers and close connections after response.
+- Voice controls include a visible Stop button that cancels active speech recognition and stops text-to-speech output.
 - No automatic sending of email/messages or silent screen/microphone capture.
 
 ## Remaining Android adaptations
