@@ -3,6 +3,7 @@ package com.example.ultron
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Assert.assertEquals
 
 class AiGatewayEndpointTest {
     @Test fun acceptsStandardHttpsProviderEndpoint() {
@@ -24,5 +25,25 @@ class AiGatewayEndpointTest {
     @Test fun rejectsEmbeddedCredentialsAndQueryStrings() {
         assertFalse(UltronAiGateway.isSecureEndpoint("https://user:pass@example.com/v1"))
         assertFalse(UltronAiGateway.isSecureEndpoint("https://example.com/v1?token=secret"))
+    }
+    @Test fun parsesOpenAiCompatibleModelIds() {
+        val payload = """{"data":[{"id":"gpt-test"},{"id":"model-alpha"}]}"""
+        assertEquals(listOf("gpt-test", "model-alpha"),
+            UltronAiGateway.parseModelIds(AiProvider.OPENAI, payload))
+    }
+
+    @Test fun parsesGeminiModelsAndExcludesModelsWithoutGenerationSupport() {
+        val payload = """{"models":[
+            {"name":"models/gemini-flash","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/text-embedding","supportedGenerationMethods":["embedContent"]}
+        ]}"""
+        assertEquals(listOf("gemini-flash"),
+            UltronAiGateway.parseModelIds(AiProvider.GEMINI, payload))
+    }
+
+    @Test fun parsesAnthropicModelIds() {
+        val payload = """{"data":[{"id":"claude-test"}]}"""
+        assertEquals(listOf("claude-test"),
+            UltronAiGateway.parseModelIds(AiProvider.CLAUDE, payload))
     }
 }
