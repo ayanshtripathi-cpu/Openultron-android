@@ -225,11 +225,9 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
             messages.add("ULTRON: Thinking…")
             saveHistory()
             status = "THINKING…"
-            val endpoint = prefs.getString("ai_endpoint", "") ?: ""
-            val model = prefs.getString("ai_model", "") ?: ""
-            val apiKey = UltronSecureStore.readApiKey(context)
+            val priorHistory = messages.dropLast(2).takeLast(10).toList()
             Thread {
-                val answer = UltronAiGateway.ask(endpoint, model, apiKey, text)
+                val answer = UltronAiGateway.askWithFallback(context, text, priorHistory)
                 Handler(Looper.getMainLooper()).post {
                     messages.add("ULTRON: $answer")
                     saveHistory()
@@ -302,35 +300,57 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
         primary = Color(0xFFFF4545), background = Color(0xFF090909), surface = Color(0xFF171717)
     )) {
         if (showSettings) {
-            var endpointDraft by remember { mutableStateOf(prefs.getString("ai_endpoint", "") ?: "") }
-            var modelDraft by remember { mutableStateOf(prefs.getString("ai_model", "") ?: "") }
-            var keyDraft by remember { mutableStateOf(UltronSecureStore.readApiKey(context)) }
+            var selectedProvider by remember { mutableStateOf(AiProvider.OPENAI) }
+            var providerMenu by remember { mutableStateOf(false) }
+            var endpointDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.endpoint ?: AiProvider.OPENAI.endpoint) }
+            var modelDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.model ?: AiProvider.OPENAI.model) }
+            var keyDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.apiKey ?: "") }
             AlertDialog(
                 onDismissRequest = { showSettings = false },
-                title = { Text("AI PROVIDER") },
+                title = { Text("AI BRAIN · PROVIDERS") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Use an OpenAI-compatible endpoint. Your API key is encrypted with Android Keystore on this phone.", fontSize = 12.sp)
-                        OutlinedTextField(value = endpointDraft, onValueChange = { endpointDraft = it }, label = { Text("API base URL (include /v1)") }, singleLine = true)
-                        OutlinedTextField(value = modelDraft, onValueChange = { modelDraft = it }, label = { Text("Model ID") }, singleLine = true)
-                        OutlinedTextField(value = keyDraft, onValueChange = { keyDraft = it }, label = { Text("API key") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                        Text("Choose a provider. Add its own model ID and key. ULTRON tries configured providers in order and falls back if one fails. Keys are encrypted on this phone.", fontSize = 12.sp)
+                        Box {
+                            OutlinedButton(onClick = { providerMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(selectedProvider.label)
+                            }
+                            DropdownMenu(expanded = providerMenu, onDismissRequest = { providerMenu = false }) {
+                                AiProvider.values().forEach { provider ->
+                                    DropdownMenuItem(text = { Text(provider.label) }, onClick = {
+                                        selectedProvider = provider
+                                        val saved = UltronAiGateway.getProfile(context, provider)
+                                        endpointDraft = saved?.endpoint ?: provider.endpoint
+                                        modelDraft = saved?.model ?: provider.model
+                                        keyDraft = saved?.apiKey ?: ""
+                                        providerMenu = false
+                                    })
+                                }
+                            }
+                        }
+                        OutlinedTextField(value = endpointDraft, onValueChange = { endpointDraft = it }, label = { Text("API base URL") }, singleLine = true)
+                        OutlinedTextField(value = modelDraft, onValueChange = { modelDraft = it }, label = { Text("Exact model ID") }, singleLine = true)
+                        OutlinedTextField(value = keyDraft, onValueChange = { keyDraft = it }, label = { Text("Provider API key") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                        Text("Configured fallback order: " + (UltronAiGateway.configuredProviders(context).joinToString(" → ") { it.label }.ifBlank { "none yet" }), fontSize = 11.sp, color = Color.LightGray)
+                        Text("API usage may cost money. Check provider pricing and get a parent/guardian's help before enabling paid access. Never share keys in chat or GitHub.", fontSize = 11.sp, color = Color(0xFFFFC2A8))
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        prefs.edit().putString("ai_endpoint", endpointDraft.trim().trimEnd('/'))
-                            .putString("ai_model", modelDraft.trim()).apply()
-                        UltronSecureStore.saveApiKey(context, keyDraft.trim())
+                        UltronAiGateway.saveProfile(context, selectedProvider, endpointDraft, modelDraft, keyDraft)
                         showSettings = false
-                        status = "AI PROVIDER SETTINGS SAVED"
-                    }) { Text("SAVE") }
+                        status = "${selectedProvider.label.uppercase(Locale.ROOT)} SAVED · AI FALLBACK READY"
+                    }) { Text("SAVE PROVIDER") }
                 },
                 dismissButton = {
-                    TextButton(onClick = {
-                        keyDraft = ""
-                        UltronSecureStore.saveApiKey(context, "")
-                        showSettings = false
-                    }) { Text("REMOVE KEY") }
+                    Row {
+                        TextButton(onClick = {
+                            UltronAiGateway.removeProfile(context, selectedProvider)
+                            showSettings = false
+                            status = "${selectedProvider.label.uppercase(Locale.ROOT)} REMOVED"
+                        }) { Text("REMOVE") }
+                        TextButton(onClick = { showSettings = false }) { Text("CLOSE") }
+                    }
                 }
             )
         }
