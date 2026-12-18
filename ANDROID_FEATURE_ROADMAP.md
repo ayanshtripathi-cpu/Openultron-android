@@ -29,7 +29,7 @@ This project is an Android-native adaptation of [OpenUltron](https://github.com/
 | Voice ID | On-device speaker verification with enrollment and delete controls | Pending; privacy and performance review |
 | Voice HUD / orb | In-app animated assistant states and optional Android overlay only after permission | Basic in-app orb; richer states pending |
 | Instant device actions | Android intents and supported system APIs | Partial: app launch, volume, battery, alarm, navigation |
-| Memory | Local persistent memory with edit/delete controls | Basic command-based memory |
+| Memory | Local persistent memory with retrieval and context injection | Command-based memory plus opt-in keyword-matched context; richer semantic retrieval and memory manager pending |
 | Web search and weather | Browser search and share-to-assistant context handoff; structured results when a safe provider is configured | Browser search and Android text share target; structured web search pending |
 | Reminders and morning brief | AlarmManager/WorkManager notifications and scheduled summaries | Relative reminders only |
 | Gmail and Calendar | Android email compose and Calendar insert intents | Compose/event handoff implemented; inbox reading and sync pending |
