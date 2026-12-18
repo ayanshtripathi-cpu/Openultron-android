@@ -1,63 +1,68 @@
 # ULTRON Android feature roadmap
 
-This project is an Android-native adaptation of [OpenUltron](https://github.com/codeWithNitish01/OpenUltron), not a direct port of its Windows desktop application. Android permissions, background-execution rules, and device resources determine the implementation.
+ULTRON is an Android-native adaptation of [OpenUltron](https://github.com/codeWithNitish01/OpenUltron), not a direct port of its Windows desktop application. Android permissions, background-execution rules, and device resources determine the implementation.
 
-## Implemented in the current app
+## Implemented in the app (compile-verified)
 
 - Text chat with locally stored conversation history.
-- Push-to-talk speech recognition using the Android speech service.
+- Push-to-talk speech recognition using Android SpeechRecognizer.
 - Spoken replies using Android TextToSpeech.
-- English (India) and Hindi speech-language selection.
+- English (India), Hindi, and English (US) voice-language choices.
 - Local saved memories with commands to add, view, and clear them.
-- App launching for supported installed apps, Android Settings, web search, battery and media-volume commands.
-- Relative reminders using Android AlarmManager and notification permission.
-- Android-native email composition (opens a draft; never auto-sends).
-- Calendar event form launch (user reviews and saves).
+- Optional keyword-matched saved-memory context; off by default.
+- App launching for supported installed apps, Android Settings, web search, battery, and media-volume commands.
+- Relative reminders using Android AlarmManager and notifications.
+- Android-native email composition; user reviews and sends manually.
+- Calendar event form launch; user reviews and saves manually.
 - Alarm creation through the installed Clock app.
 - Turn-by-turn navigation handoff to Maps or a browser.
-- Android Sharesheet text target so users can share selected text/articles into ULTRON and review before sending it to AI.\n- User-selected plain-text/Markdown/CSV file preview through Android Storage Access Framework; content is previewed locally and not automatically sent to AI.\n- Explicit clipboard preview command; clipboard text is not persisted or sent to AI automatically.
-- Configurable OpenAI-compatible chat endpoint and model.
-- API key encrypted at rest using Android Keystore (AES-GCM).
+- Android Sharesheet text target; shared content is reviewed before sending to AI.
+- User-selected plain-text, Markdown, and CSV file preview through Android Storage Access Framework; content is not automatically sent to AI.
+- Explicit clipboard preview; clipboard text is not automatically persisted or sent to AI.
+- Configurable profiles for OpenAI, Gemini, Claude, Grok, DeepSeek, Mistral, OpenRouter, and custom OpenAI-compatible endpoints.
+- Ordered provider fallback and simple task-category routing. Routing is heuristic, not a model benchmark or parallel multi-model council.
+- Live model catalogue discovery where the provider supports the expected models endpoint.
+- API keys encrypted at rest using Android Keystore (AES-GCM).
+- Best-effort redaction of common API-key, OTP, password/token, and payment-card-like patterns before cloud requests. This cannot guarantee that every sensitive value is detected.
+- OpenAI-compatible function calling for three read-only tools: device time, date, and battery level.
+- No automatic sending of email/messages or silent screen/microphone capture.
 
-## Planned Android equivalents
+## Remaining Android adaptations
 
 | OpenUltron capability | Android adaptation | Status |
 |---|---|---|
-| Cloud model routing | Provider profiles, editable model IDs, and ordered fallback | Multi-provider routing added; needs device/provider tests |
-| Local Ollama fallback | Connect to a user-owned local-network inference host; optional on-device model research | Pending; phone hardware and network constraints |
-| Hands-free wake word | Explicit opt-in foreground microphone service with visible notification | Pending; Android background limits apply |
-| Voice ID | On-device speaker verification with enrollment and delete controls | Pending; privacy and performance review |
-| Voice HUD / orb | In-app animated assistant states and optional Android overlay only after permission | Basic in-app orb; richer states pending |
-| AI tool use | Model-directed function calls to a restricted Android tool registry | OpenAI-compatible models can call read-only time/date/battery tools; broader tool registry and native Gemini/Claude function calling pending |\n| Instant device actions | Android intents and supported system APIs | Partial: app launch, volume, battery, alarm, navigation |
-| Memory | Local persistent memory with retrieval and context injection | Command-based memory plus opt-in keyword-matched context; richer semantic retrieval and memory manager pending |
-| Web search and weather | Browser search and share-to-assistant context handoff; structured results when a safe provider is configured | Browser search and Android text share target; structured web search pending |
-| Reminders and morning brief | AlarmManager/WorkManager notifications and scheduled summaries | Relative reminders only |
-| Gmail and Calendar | Android email compose and Calendar insert intents | Compose/event handoff implemented; inbox reading and sync pending |
-| File and clipboard tools | Android Storage Access Framework and user-initiated clipboard access | Text-file preview and local-only clipboard preview added; PDF parsing and richer indexing pending |
+| Local Ollama fallback | Connect to a user-owned local-network inference host; research on-device models separately | Pending |
+| Hands-free wake word | Explicit opt-in foreground microphone service with persistent notification | Pending |
+| Voice ID | On-device speaker verification with enrollment and delete controls | Pending |
+| Voice HUD / orb | Richer in-app listening/thinking/speaking states; optional overlay only after permission | Basic in-app orb exists; polish pending |
+| AI tool use | Restricted Android tool registry with provider-native function calling | Read-only time/date/battery tools work through OpenAI-compatible protocol; Gemini/Claude tool calling pending |
+| Instant device actions | Android intents and supported system APIs | Partial; supported app launch, volume, alarm, and navigation handoffs exist |
+| Memory | Local retrieval, review/edit/delete controls, and semantic context | Basic command memory and opt-in keyword matching exist; richer manager pending |
+| Web research | Search provider and source-aware result handling | Browser search handoff exists; structured research pending |
+| Scheduled briefings | WorkManager notifications and user-configured schedules | Pending |
+| Gmail and Calendar | User-approved Android intents or supported APIs | Draft/event handoffs exist; inbox reading and sync pending |
+| File understanding | User-selected file access, text extraction, PDF parsing | Text/Markdown/CSV preview exists; PDF parsing and indexing pending |
 | Screen understanding | Android MediaProjection consent flow; capture only while visibly active | Pending |
-| Camera vision | CameraX preview and one-frame-at-a-time user-triggered analysis | Pending |
-| PC Pilot / desktop automation | Not portable as-is; Android app intents and Accessibility only for transparent, user-enabled workflows | Android-native equivalent pending |
+| Camera vision | CameraX preview and user-triggered analysis | Pending |
+| PC Pilot / desktop automation | Transparent Android-native intents; Accessibility only for clearly disclosed, user-enabled workflows | Not a direct desktop port; Android equivalent pending |
 | Telegram channel | Optional bot integration with explicit account setup | Pending |
-| Safety controls | Confirmation before consequential actions, secret redaction, action history | Basic confirmation/security layer pending |
+| Action safety | Confirmation for consequential actions and action history | Partial; external compose/forms hand off to Android for review |
 
-## Current AI gateway setup
+## AI gateway setup
 
-Open **Settings** in the app and enter:
-- API base URL ending in `/v1` (for example, a compatible provider's documented base URL).
-- Exact model identifier supported by that provider.
-- API key supplied by the provider.
+Open **Settings** in the app and select a provider. Enter the provider's documented API base URL, exact model identifier, and API key. Use **LOAD MODELS** when that provider exposes a compatible model-list endpoint. The app encrypts saved keys with Android Keystore.
 
-The app sends the current prompt to `/chat/completions`. The key is encrypted with Android Keystore before being saved. Do not paste API keys into chats, issues, or public repositories. Removing the key clears the encrypted local copy.
+Cloud API use may have limits or charges. Check provider terms and get a parent or guardian's approval before enabling any service that could incur costs. Never put API keys in GitHub commits, issues, or chat messages.
 
-## Build and testing
+## Build and device testing
 
-GitHub Actions builds a debug APK on pushes to `main`. A successful cloud build confirms compilation, not real-device behavior. Each feature still needs testing on the target Motorola phone, especially microphone permissions, notification delivery, battery restrictions, provider compatibility, and Android version differences.
+GitHub Actions builds a debug APK on pushes to `main`. A successful cloud build confirms compilation only; it does not prove runtime behavior or provider compatibility. Target-device testing is still required on the Motorola phone for microphone permissions, speech recognition/TTS availability, reminders and notifications, provider requests, battery behavior, and Android-version differences.
 
-## Compatibility and privacy principles
+## Privacy and compatibility principles
 
 - No silent microphone or screen capture.
-- Ask for Android permissions at the point a feature is used.
+- Request Android permissions when a feature is used.
 - Keep personal memories and provider credentials on-device by default.
-- Show a persistent notification for any future foreground listening mode.
-- Require confirmation before sending messages, changing accounts, or performing other consequential actions.
-- Never claim that a command succeeded unless Android or the connected service confirms it.
+- Any future background listening mode must show a persistent notification and have an obvious stop control.
+- Require user review before sending messages, changing accounts, or performing consequential actions.
+- Never claim an action succeeded unless Android or the connected service confirms it.
