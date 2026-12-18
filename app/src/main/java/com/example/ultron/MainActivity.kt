@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.media.AudioManager
+import android.content.IntentFilter
 import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -125,6 +127,33 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
                     else -> "I don't have an app shortcut for $appName yet. Try YouTube, Gmail, Maps, Chrome, Calendar, Photos, Play Store, or Settings."
                 }
             }
+            "volume up" in lower || "increase volume" in lower -> {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                "Increasing media volume."
+            }
+            "volume down" in lower || "decrease volume" in lower -> {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                "Decreasing media volume."
+            }
+            "mute volume" in lower || "mute audio" in lower -> {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI)
+                "Media audio muted."
+            }
+            "unmute volume" in lower || "unmute audio" in lower -> {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI)
+                "Media audio unmuted."
+            }
+            "battery" in lower || "battery level" in lower -> {
+                val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+                if (level >= 0 && scale > 0) "Your battery is at ${(level * 100) / scale}%."
+                else "I couldn't read the battery level right now."
+            }
             lower.startsWith("remember ") || lower.startsWith("remember that ") -> {
                 val remainder = text.dropWhile { !it.isWhitespace() }.trim()
                 val item = (if (remainder.startsWith("that", ignoreCase = true)) remainder.drop(4).trim() else remainder).trimEnd('.', ' ')
@@ -146,7 +175,7 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
             "time" in lower -> "The time is " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
             "date" in lower || "today" in lower -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
             "hello" in lower || lower == "hi" || lower.startsWith("hey") -> "Hello. ULTRON is online and ready."
-            "help" in lower -> "I can search the web, open supported apps, tell you the time and date, save and recall local memories, speak replies, and create a test reminder. Try: search for space news, open YouTube, or remember that I prefer short answers."
+            "help" in lower -> "I can search the web, open supported apps, control media volume, check battery level, tell you the time and date, save and recall local memories, speak replies, and create a test reminder. Try: search for space news, open YouTube, or remember that I prefer short answers."
             else -> "I can handle local commands and saved memories in this model. Connected AI and deeper phone actions are planned for later stages."
         }
         messages.add("YOU: $text")
