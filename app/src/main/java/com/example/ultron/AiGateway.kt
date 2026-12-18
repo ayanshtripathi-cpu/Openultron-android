@@ -7,7 +7,7 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URL\nimport java.util.Locale
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -135,16 +135,33 @@ object UltronAiGateway {
     }
 
     fun askWithFallback(context: Context, prompt: String, history: List<String> = emptyList()): String {
-        val providers = configuredProviders(context)
-        if (providers.isEmpty()) return "AI is not configured. Open Settings, choose a provider, and add its model ID and API key. API access may have usage charges; check with a parent or guardian before enabling a paid service."
+        val configured = configuredProviders(context)
+        if (configured.isEmpty()) return "AI is not configured. Open Settings, choose a provider, and add its exact model ID and API key. API access may have usage charges; check with a parent or guardian before enabling a paid service."
+        val (task, preferred) = routeTask(prompt)
+        val providers = (preferred + configured).distinct().filter { it in configured }
         val failures = mutableListOf<String>()
         for (provider in providers) {
             val profile = getProfile(context, provider) ?: continue
             val result = ask(profile, prompt, history)
-            if (result.first) return "[${provider.label} · ${profile.model}]\n${result.second}"
+            if (result.first) return "[Auto route: $task · ${provider.label} · ${profile.model}]\n${result.second}"
             failures.add("${provider.label}: ${result.second}")
         }
         return "All configured AI providers failed. " + failures.joinToString(" | ").take(700)
+    }
+
+    private fun routeTask(prompt: String): Pair<String, List<AiProvider>> {
+        val q = prompt.lowercase(Locale.ROOT)
+        return when {
+            listOf("code", "program", "debug", "kotlin", "java", "python", "compile", "error in").any { it in q } ->
+                "coding" to listOf(AiProvider.DEEPSEEK, AiProvider.CLAUDE, AiProvider.OPENAI, AiProvider.GEMINI, AiProvider.MISTRAL)
+            listOf("prove", "equation", "calculate", "math", "physics", "chemistry", "logic", "derive").any { it in q } ->
+                "reasoning" to listOf(AiProvider.OPENAI, AiProvider.GEMINI, AiProvider.DEEPSEEK, AiProvider.CLAUDE)
+            listOf("story", "write", "rewrite", "essay", "creative", "poem", "script").any { it in q } ->
+                "writing" to listOf(AiProvider.CLAUDE, AiProvider.OPENAI, AiProvider.GEMINI, AiProvider.MISTRAL)
+            listOf("research", "compare", "explain in detail", "analyze", "analyse").any { it in q } ->
+                "analysis" to listOf(AiProvider.GEMINI, AiProvider.OPENAI, AiProvider.CLAUDE, AiProvider.DEEPSEEK)
+            else -> "general" to listOf(AiProvider.OPENAI, AiProvider.GEMINI, AiProvider.CLAUDE, AiProvider.DEEPSEEK, AiProvider.GROK, AiProvider.MISTRAL, AiProvider.OPENROUTER)
+        }
     }
 
     private fun readProfilesJson(prefs: android.content.SharedPreferences): JSONObject =
