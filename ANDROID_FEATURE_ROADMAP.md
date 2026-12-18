@@ -26,6 +26,7 @@ ULTRON is an Android-native adaptation of [OpenUltron](https://github.com/codeWi
 - Best-effort redaction of common API-key, OTP, password/token, and payment-card-like patterns before cloud requests. This cannot guarantee that every sensitive value is detected.
 - OpenAI-compatible function calling for three read-only tools: device time, date, and battery level.
 - Reviewed phone-call handoff: accepts a phone number or opens Android's contact picker, displays the selected number for review, then opens ACTION_DIAL; ULTRON never places the call directly.
+- AI gateway now rejects non-HTTPS or malformed provider endpoints before sending credentials; HTTP requests explicitly declare JSON/UTF-8 headers and close connections after response.
 - No automatic sending of email/messages or silent screen/microphone capture.
 
 ## Remaining Android adaptations
@@ -48,6 +49,7 @@ ULTRON is an Android-native adaptation of [OpenUltron](https://github.com/codeWi
 | PC Pilot / desktop automation | Transparent Android-native intents; Accessibility only for clearly disclosed, user-enabled workflows | Not a direct desktop port; Android equivalent pending |
 | Phone calling | Contact/number selection and reviewed Android dialler handoff | Implemented; device/SIM testing pending |
 | AI internet calling | Real-time bidirectional voice connection with explicit call controls | Pending; requires a real-time voice provider and secure backend |
+| Automated tests | JVM tests for AI endpoint security validation | Added; CI execution pending |
 | Telegram channel | Optional bot integration with explicit account setup | Pending |
 | Action safety | Confirmation for consequential actions and action history | Partial; external compose/forms hand off to Android for review |
 
