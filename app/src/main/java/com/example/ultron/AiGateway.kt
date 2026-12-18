@@ -146,7 +146,7 @@ object UltronAiGateway {
         var localFailure: String? = null
         if (UltronLocalAi.isModelDownloaded(context)) {
             try {
-                return "[Local AI · Qwen3-0.6B · on-device]\n" + UltronLocalAi.ask(context, prompt)
+                return "[Local AI · Qwen3-0.6B · on-device]\n" + UltronLocalAi.ask(context, prompt, history)
             } catch (error: Exception) {
                 localFailure = error.cause?.message ?: error.message ?: "Local model could not start."
             }
