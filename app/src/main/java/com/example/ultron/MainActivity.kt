@@ -51,7 +51,16 @@ class MainActivity : ComponentActivity() {
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN")
         }
-        setContent { UltronScreen(onSpeak = { tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "ultron_reply") }) }
+        setContent { UltronScreen(onSpeak = { reply ->
+            val selected = getSharedPreferences("ultron_chat", MODE_PRIVATE).getString("voice_language", "en-IN") ?: "en-IN"
+            val locale = when (selected) {
+                "hi-IN" -> Locale("hi", "IN")
+                "en-US" -> Locale.US
+                else -> Locale("en", "IN")
+            }
+            tts?.language = locale
+            tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "ultron_reply")
+        }) }
     }
 
     override fun onDestroy() {
@@ -172,10 +181,39 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
                 prefs.edit().remove("memories").apply()
                 "Your saved local memories have been cleared."
             }
+            lower == "language hindi" || lower == "switch to hindi" -> {
+                prefs.edit().putString("voice_language", "hi-IN").apply()
+                "Voice input and speech language set to Hindi. Speech availability depends on the voices installed on your phone."
+            }
+            lower == "language english" || lower == "switch to english" -> {
+                prefs.edit().putString("voice_language", "en-IN").apply()
+                "Voice input and speech language set to English India."
+            }
+            lower.startsWith("remind me in ") -> {
+                val match = Regex("(?i)^remind me in (\\d+) (minute|minutes|hour|hours) to (.+)$").matchEntire(text.trim())
+                if (match == null) {
+                    "Use this format: remind me in 10 minutes to take a break."
+                } else {
+                    val amount = match.groupValues[1].toLongOrNull() ?: 0L
+                    val unit = match.groupValues[2].lowercase(Locale.ROOT)
+                    val reminderText = match.groupValues[3].trim()
+                    val multiplier = if (unit.startsWith("hour")) 60L * 60L * 1000L else 60L * 1000L
+                    if (amount !in 1..720 || reminderText.isBlank()) {
+                        "Choose a reminder between 1 minute and 12 hours, and include what I should remind you about."
+                    } else {
+                        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                        val reminderIntent = Intent(context, ReminderReceiver::class.java).putExtra("message", reminderText)
+                        val requestCode = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+                        val pending = PendingIntent.getBroadcast(context, requestCode, reminderIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + amount * multiplier, pending)
+                        "Reminder scheduled: $reminderText. Android may deliver it a little later to save battery."
+                    }
+                }
+            }
             "time" in lower -> "The time is " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
             "date" in lower || "today" in lower -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
             "hello" in lower || lower == "hi" || lower.startsWith("hey") -> "Hello. ULTRON is online and ready."
-            "help" in lower -> "I can search the web, open supported apps, control media volume, check battery level, tell you the time and date, save and recall local memories, speak replies, and create a test reminder. Try: search for space news, open YouTube, or remember that I prefer short answers."
+            "help" in lower -> "I can search the web, open supported apps, control media volume, check battery level, tell you the time and date, save and recall local memories, speak replies, create reminders, and switch voice language with 'language hindi' or 'language english'. Try: search for space news, open YouTube, remind me in 5 minutes to stretch, or remember that I prefer short answers."
             else -> "I can handle local commands and saved memories in this model. Connected AI and deeper phone actions are planned for later stages."
         }
         messages.add("YOU: $text")
@@ -221,7 +259,7 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, prefs.getString("voice_language", "en-IN") ?: "en-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
         speechRecognizer.startListening(intent)
