@@ -15,7 +15,7 @@ This project is an Android-native adaptation of [OpenUltron](https://github.com/
 - Calendar event form launch (user reviews and saves).
 - Alarm creation through the installed Clock app.
 - Turn-by-turn navigation handoff to Maps or a browser.
-- Android Sharesheet text target so users can share selected text/articles into ULTRON and review before sending it to AI.
+- Android Sharesheet text target so users can share selected text/articles into ULTRON and review before sending it to AI.\n- User-selected plain-text/Markdown/CSV file preview through Android Storage Access Framework; content is previewed locally and not automatically sent to AI.\n- Explicit clipboard preview command; clipboard text is not persisted or sent to AI automatically.
 - Configurable OpenAI-compatible chat endpoint and model.
 - API key encrypted at rest using Android Keystore (AES-GCM).
 
@@ -33,7 +33,7 @@ This project is an Android-native adaptation of [OpenUltron](https://github.com/
 | Web search and weather | Browser search and share-to-assistant context handoff; structured results when a safe provider is configured | Browser search and Android text share target; structured web search pending |
 | Reminders and morning brief | AlarmManager/WorkManager notifications and scheduled summaries | Relative reminders only |
 | Gmail and Calendar | Android email compose and Calendar insert intents | Compose/event handoff implemented; inbox reading and sync pending |
-| File and clipboard tools | Android Storage Access Framework and user-initiated clipboard access | Pending |
+| File and clipboard tools | Android Storage Access Framework and user-initiated clipboard access | Text-file preview and local-only clipboard preview added; PDF parsing and richer indexing pending |
 | Screen understanding | Android MediaProjection consent flow; capture only while visibly active | Pending |
 | Camera vision | CameraX preview and one-frame-at-a-time user-triggered analysis | Pending |
 | PC Pilot / desktop automation | Not portable as-is; Android app intents and Accessibility only for transparent, user-enabled workflows | Android-native equivalent pending |
