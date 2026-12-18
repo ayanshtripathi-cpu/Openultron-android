@@ -21,13 +21,13 @@ ULTRON is an Android-native adaptation of [OpenUltron](https://github.com/codeWi
 - Explicit clipboard preview; clipboard text is not automatically persisted or sent to AI.
 - Configurable profiles for OpenAI, Gemini, Claude, Grok, DeepSeek, Mistral, OpenRouter, and custom OpenAI-compatible endpoints.
 - Ordered provider fallback and simple task-category routing. Routing is heuristic, not a model benchmark or parallel multi-model council.
-- Live model catalogue discovery where the provider supports the expected models endpoint.
+- Live model catalogue discovery for OpenAI-compatible and Anthropic-style `data` lists, plus Gemini `models` lists; Gemini entries are filtered to models supporting `generateContent`.
 - API keys encrypted at rest using Android Keystore (AES-GCM).
 - Best-effort redaction of common API-key, OTP, password/token, and payment-card-like patterns before cloud requests. This cannot guarantee that every sensitive value is detected.
 - OpenAI-compatible function calling for three read-only tools: device time, date, and battery level.
 - Reviewed phone-call handoff: accepts a phone number or opens Android's contact picker, displays the selected number for review, then opens ACTION_DIAL; ULTRON never places the call directly.
 - AI gateway now rejects non-HTTPS or malformed provider endpoints before sending credentials; HTTP requests explicitly declare JSON/UTF-8 headers and close connections after response.
-- Voice controls include a visible Stop button that cancels active speech recognition and stops text-to-speech output.
+- Voice controls include a visible Stop button that cancels active speech recognition and stops text-to-speech output; cancellation callbacks are ignored so a late recognizer error cannot overwrite the stopped state.
 - No automatic sending of email/messages or silent screen/microphone capture.
 
 ## Remaining Android adaptations
@@ -50,9 +50,17 @@ ULTRON is an Android-native adaptation of [OpenUltron](https://github.com/codeWi
 | PC Pilot / desktop automation | Transparent Android-native intents; Accessibility only for clearly disclosed, user-enabled workflows | Not a direct desktop port; Android equivalent pending |
 | Phone calling | Contact/number selection and reviewed Android dialler handoff | Implemented; device/SIM testing pending |
 | AI internet calling | Real-time bidirectional voice connection with explicit call controls | Pending; requires a real-time voice provider and secure backend |
-| Automated tests | JVM tests for AI endpoint security validation | Added; CI execution pending |
+| Automated tests | JVM tests for AI endpoint security and provider model-list parsing | Added; latest CI run succeeded; device behavior still requires phone testing |
 | Telegram channel | Optional bot integration with explicit account setup | Pending |
 | Action safety | Confirmation for consequential actions and action history | Partial; external compose/forms hand off to Android for review |
+
+## Latest stability work
+
+- Provider model-list parsing now handles the response shapes used by OpenAI-compatible, Anthropic, and Gemini catalogue endpoints; Gemini embedding-only entries are excluded.
+- Gemini model identifiers are URL-encoded before request construction.
+- HTTP response bodies are decoded as UTF-8 consistently.
+- Voice cancellation now suppresses late recognition callbacks after the user taps Stop.
+- Unit tests cover endpoint validation and provider model-list parsing. A passing CI run verifies tests and compilation, not live API credentials or on-device behavior.
 
 ## AI gateway setup
 
