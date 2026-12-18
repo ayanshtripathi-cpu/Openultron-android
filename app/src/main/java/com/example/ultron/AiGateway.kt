@@ -154,7 +154,7 @@ object UltronAiGateway {
         var safe = value
         safe = safe.replace(
             Regex("(?i)(api[_-]?key|password|secret|access[_-]?token)\\s*[:=]\\s*[^\\s,;]+"),
-            "$1=[REDACTED]"
+            "\\$1=[REDACTED]"
         )
         safe = safe.replace(
             Regex("\\b(?:sk-[A-Za-z0-9_-]{12,}|sk-or-v1-[A-Za-z0-9_-]{12,}|nvapi-[A-Za-z0-9_-]{12,})\\b"),
