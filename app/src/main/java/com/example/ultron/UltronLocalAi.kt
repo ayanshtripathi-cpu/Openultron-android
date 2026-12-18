@@ -114,7 +114,7 @@ object UltronLocalAi {
         }
     }
 
-    fun ask(context: Context, prompt: String): String {
+    fun ask(context: Context, prompt: String, history: List<String> = emptyList()): String {
         val appContext = context.applicationContext
         return worker.submit<String> {
             if (!isModelDownloaded(appContext)) {
@@ -143,7 +143,13 @@ object UltronLocalAi {
                 engine = candidate
                 conversation = newConversation
             }
-            val answer = checkNotNull(conversation).sendMessage(prompt).toString().trim()
+            val recentContext = history.takeLast(8).joinToString("\n") { line ->
+                val cleaned = line.take(600)
+                cleaned
+            }
+            val fullPrompt = if (recentContext.isBlank()) prompt else
+                "Recent conversation context (oldest first):\n$recentContext\n\nCurrent user message:\n$prompt"
+            val answer = checkNotNull(conversation).sendMessage(fullPrompt).toString().trim()
             answer.ifBlank { "The local model returned an empty response. Please try again." }
         }.get()
     }
