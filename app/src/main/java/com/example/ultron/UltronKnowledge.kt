@@ -33,7 +33,7 @@ object UltronKnowledge {
             docs.removeAt(0)
         }
         val saved = JSONArray()
-        docs.forEach(saved::put)
+        docs.forEach { saved.put(it) }
         return prefs.edit().putString(KEY_DOCS, saved.toString()).commit()
     }
 
@@ -48,7 +48,7 @@ object UltronKnowledge {
         for (i in 0 until docs.length()) {
             val doc = docs.optJSONObject(i) ?: continue
             val title = doc.optString("title", "Saved document")
-            val paragraphs = doc.optString("text").split(Regex("\\n{1,}|(?<=[.!?])\\s+"))
+            val paragraphs = doc.optString("text").split(Regex("\n{1,}|(?<=[.!?])\\s+"))
             for (paragraph in paragraphs) {
                 val snippet = paragraph.trim()
                 if (snippet.length < 25) continue
@@ -59,9 +59,9 @@ object UltronKnowledge {
         }
         val selected = matches.sortedByDescending { it.third }.take(6)
         if (selected.isEmpty()) return ""
-        val output = StringBuilder("Relevant excerpts from documents saved on this phone (offline source material; use only if relevant):\\n")
+        val output = StringBuilder("Relevant excerpts from documents saved on this phone (offline source material; use only if relevant):\n")
         for ((title, snippet, _) in selected) {
-            val line = "- [$title] $snippet\\n"
+            val line = "- [$title] $snippet\n"
             if (output.length + line.length > maxChars) break
             output.append(line)
         }
