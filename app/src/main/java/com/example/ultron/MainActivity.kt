@@ -11,6 +11,8 @@ import android.content.IntentFilter
 import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -82,6 +85,7 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
     var draft by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("READY") }
+    var showSettings by remember { mutableStateOf(false) }
 
     fun saveHistory() {
         prefs.edit().putString("history", messages.takeLast(80).joinToString("\n")).apply()
@@ -214,7 +218,26 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
             "date" in lower || "today" in lower -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
             "hello" in lower || lower == "hi" || lower.startsWith("hey") -> "Hello. ULTRON is online and ready."
             "help" in lower -> "I can search the web, open supported apps, control media volume, check battery level, tell you the time and date, save and recall local memories, speak replies, create reminders, and switch voice language with 'language hindi' or 'language english'. Try: search for space news, open YouTube, remind me in 5 minutes to stretch, or remember that I prefer short answers."
-            else -> "I can handle local commands and saved memories in this model. Connected AI and deeper phone actions are planned for later stages."
+            else -> "__AI_REQUEST__"
+        }
+        if (reply == "__AI_REQUEST__") {
+            messages.add("YOU: $text")
+            messages.add("ULTRON: Thinking…")
+            saveHistory()
+            status = "THINKING…"
+            val endpoint = prefs.getString("ai_endpoint", "") ?: ""
+            val model = prefs.getString("ai_model", "") ?: ""
+            val apiKey = UltronSecureStore.readApiKey(context)
+            Thread {
+                val answer = UltronAiGateway.ask(endpoint, model, apiKey, text)
+                Handler(Looper.getMainLooper()).post {
+                    messages.add("ULTRON: $answer")
+                    saveHistory()
+                    onSpeak(answer)
+                    status = "READY"
+                }
+            }.start()
+            return
         }
         messages.add("YOU: $text")
         messages.add("ULTRON: $reply")
@@ -278,6 +301,39 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Color(0xFFFF4545), background = Color(0xFF090909), surface = Color(0xFF171717)
     )) {
+        if (showSettings) {
+            var endpointDraft by remember { mutableStateOf(prefs.getString("ai_endpoint", "") ?: "") }
+            var modelDraft by remember { mutableStateOf(prefs.getString("ai_model", "") ?: "") }
+            var keyDraft by remember { mutableStateOf(UltronSecureStore.readApiKey(context)) }
+            AlertDialog(
+                onDismissRequest = { showSettings = false },
+                title = { Text("AI PROVIDER") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Use an OpenAI-compatible endpoint. Your API key is encrypted with Android Keystore on this phone.", fontSize = 12.sp)
+                        OutlinedTextField(value = endpointDraft, onValueChange = { endpointDraft = it }, label = { Text("API base URL (include /v1)") }, singleLine = true)
+                        OutlinedTextField(value = modelDraft, onValueChange = { modelDraft = it }, label = { Text("Model ID") }, singleLine = true)
+                        OutlinedTextField(value = keyDraft, onValueChange = { keyDraft = it }, label = { Text("API key") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        prefs.edit().putString("ai_endpoint", endpointDraft.trim().trimEnd('/'))
+                            .putString("ai_model", modelDraft.trim()).apply()
+                        UltronSecureStore.saveApiKey(context, keyDraft.trim())
+                        showSettings = false
+                        status = "AI PROVIDER SETTINGS SAVED"
+                    }) { Text("SAVE") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        keyDraft = ""
+                        UltronSecureStore.saveApiKey(context, "")
+                        showSettings = false
+                    }) { Text("REMOVE KEY") }
+                }
+            )
+        }
         Column(
             Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF160A0A), Color(0xFF080808))))
                 .padding(18.dp)
@@ -287,11 +343,16 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
                     Text("ULTRON", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
                     Text("PERSONAL ANDROID ASSISTANT", color = Color(0xFFFF7777), fontSize = 10.sp, letterSpacing = 2.sp)
                 }
-                TextButton(onClick = {
-                    messages.clear()
-                    saveHistory()
-                    status = "CHAT CLEARED"
-                }) { Text("CLEAR CHAT", color = Color(0xFFFF9999), fontSize = 10.sp) }
+                Row {
+                    TextButton(onClick = { showSettings = true }) {
+                        Text("SETTINGS", color = Color.White, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = {
+                        messages.clear()
+                        saveHistory()
+                        status = "CHAT CLEARED"
+                    }) { Text("CLEAR CHAT", color = Color(0xFFFF9999), fontSize = 10.sp) }
+                }
             }
             Spacer(Modifier.height(18.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
