@@ -434,6 +434,30 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                 }
             )
         }
+        if (showLocalDownloadConfirm) {
+            AlertDialog(
+                onDismissRequest = { showLocalDownloadConfirm = false },
+                title = { Text("DOWNLOAD ULTRON LOCAL AI?") },
+                text = { Text("This downloads the Qwen3-0.6B model (about 614 MB) into private app storage. Use Wi-Fi if possible and ensure enough free storage. The model may use substantial RAM; speed and compatibility depend on your phone. After download, text AI can work without an API key or internet.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showLocalDownloadConfirm = false
+                        localDownloadProgress = 0
+                        localDownloadMessage = ""
+                        UltronLocalAi.downloadModel(context,
+                            onProgress = { localDownloadProgress = it },
+                            onComplete = { file, error ->
+                                localDownloadProgress = null
+                                localModelInstalled = file != null
+                                localDownloadMessage = if (file != null) "Local model downloaded and integrity-checked." else (error ?: "Model download failed.")
+                                status = if (file != null) "LOCAL MODEL READY · AI AVAILABLE OFFLINE" else "LOCAL MODEL DOWNLOAD FAILED"
+                            }
+                        )
+                    }) { Text("DOWNLOAD MODEL") }
+                },
+                dismissButton = { TextButton(onClick = { showLocalDownloadConfirm = false }) { Text("NOT NOW") } }
+            )
+        }
         if (showSettings) {
             var selectedProvider by remember { mutableStateOf(AiProvider.OPENAI) }
             var providerMenu by remember { mutableStateOf(false) }
@@ -450,6 +474,16 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Choose a provider. Add its own model ID and key. ULTRON tries configured providers in order and falls back if one fails. Keys are encrypted on this phone.", fontSize = 12.sp)
+                        Text("ON-DEVICE AI · NO API KEY", color = Color(0xFFFF9999), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Qwen3-0.6B is an optional local model. It is about 614 MB and can answer offline after download.", fontSize = 11.sp, color = Color.LightGray)
+                        Button(onClick = { if (localModelInstalled) status = "LOCAL MODEL INSTALLED · SEND A MESSAGE TO USE IT" else showLocalDownloadConfirm = true }, enabled = localDownloadProgress == null, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7A2020))) {
+                            Text(if (localModelInstalled) "LOCAL MODEL INSTALLED" else "DOWNLOAD LOCAL MODEL · 614 MB")
+                        }
+                        localDownloadProgress?.let { percent ->
+                            LinearProgressIndicator(progress = percent / 100f, modifier = Modifier.fillMaxWidth())
+                            Text("Downloading local model · $percent%", fontSize = 11.sp, color = Color.LightGray)
+                        }
+                        if (localDownloadMessage.isNotBlank()) Text(localDownloadMessage, fontSize = 11.sp, color = Color.LightGray)
                         Box {
                             OutlinedButton(onClick = { providerMenu = true }, modifier = Modifier.fillMaxWidth()) {
                                 Text(selectedProvider.label)
