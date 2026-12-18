@@ -74,13 +74,31 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
         prefs.edit().putString("history", messages.takeLast(80).joinToString("\n")).apply()
     }
     fun replyTo(text: String) {
-        val lower = text.lowercase(Locale.getDefault())
+        val lower = text.lowercase(Locale.getDefault()).trim()
+        val savedMemories = prefs.getStringSet("memories", emptySet())?.toMutableSet() ?: mutableSetOf()
         val reply = when {
+            lower.startsWith("remember ") || lower.startsWith("remember that ") -> {
+                val item = text.substringAfter("remember", "").trim().removePrefix("that").trim().trimEnd('.', ' ')
+                if (item.isBlank()) "Tell me what you want me to remember."
+                else {
+                    savedMemories.add(item)
+                    prefs.edit().putStringSet("memories", savedMemories).apply()
+                    "I'll remember that: $item"
+                }
+            }
+            "what do you remember" in lower || "show my memories" in lower -> {
+                if (savedMemories.isEmpty()) "I don't have any saved memories yet. Say: remember that ... "
+                else "Here is what I remember:\\n" + savedMemories.take(20).joinToString("\\n") { "• $it" }
+            }
+            "forget all memories" in lower || "clear my memory" in lower -> {
+                prefs.edit().remove("memories").apply()
+                "Your saved local memories have been cleared."
+            }
             "time" in lower -> "The time is " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
             "date" in lower || "today" in lower -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
-            "hello" in lower || "hi" in lower || "hey" in lower -> "Hello. ULTRON is online and ready."
-            "help" in lower -> "I can answer basic offline questions, tell you the time and date, speak replies, and create a test reminder."
-            else -> "I can handle basic offline commands in this first model. Connected AI and deeper phone actions will be added in later stages."
+            "hello" in lower || lower == "hi" || lower.startsWith("hey") -> "Hello. ULTRON is online and ready."
+            "help" in lower -> "I can tell you the time and date, save local memories, recall them, speak replies, and create a test reminder. Try: remember that I prefer short answers."
+            else -> "I can handle local commands and saved memories in this model. Connected AI and deeper phone actions are planned for later stages."
         }
         messages.add("YOU: $text")
         messages.add("ULTRON: $reply")
@@ -138,8 +156,17 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
             Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF160A0A), Color(0xFF080808))))
                 .padding(18.dp)
         ) {
-            Text("ULTRON", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
-            Text("PERSONAL ANDROID ASSISTANT", color = Color(0xFFFF7777), fontSize = 10.sp, letterSpacing = 2.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text("ULTRON", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+                    Text("PERSONAL ANDROID ASSISTANT", color = Color(0xFFFF7777), fontSize = 10.sp, letterSpacing = 2.sp)
+                }
+                TextButton(onClick = {
+                    messages.clear()
+                    saveHistory()
+                    status = "CHAT CLEARED"
+                }) { Text("CLEAR CHAT", color = Color(0xFFFF9999), fontSize = 10.sp) }
+            }
             Spacer(Modifier.height(18.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(126.dp).background(Color(0xFF351313), CircleShape), contentAlignment = Alignment.Center) {
