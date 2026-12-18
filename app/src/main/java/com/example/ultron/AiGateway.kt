@@ -26,7 +26,7 @@ enum class AiProvider(
     CLAUDE("claude", "Anthropic Claude", "https://api.anthropic.com/v1", "claude-haiku-5-5", Protocol.ANTHROPIC),
     GROK("grok", "xAI Grok", "https://api.x.ai/v1", "", Protocol.OPENAI_COMPATIBLE),
     DEEPSEEK("deepseek", "DeepSeek", "https://api.deepseek.com", "deepseek-flash", Protocol.OPENAI_COMPATIBLE),
-    MISTRAL("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-small-latest", Protocol.OPENAI_COMPATIBLE),
+    MISTRAL("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-medium-latest", Protocol.OPENAI_COMPATIBLE),
     OPENROUTER("openrouter", "OpenRouter (multi-model)", "https://openrouter.ai/api/v1", "", Protocol.OPENAI_COMPATIBLE),
     CUSTOM("custom", "Custom OpenAI-compatible", "", "", Protocol.OPENAI_COMPATIBLE)
 }
