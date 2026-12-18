@@ -209,7 +209,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
             }
             "what do you remember" in lower || "show my memories" in lower -> {
                 if (savedMemories.isEmpty()) "I don't have any saved memories yet. Say: remember that ... "
-                else "Here is what I remember:\\n" + savedMemories.take(20).joinToString("\\n") { "• $it" }
+                else "Here is what I remember:\n" + savedMemories.take(20).joinToString("\n") { "• $it" }
             }
             "forget all memories" in lower || "clear my memory" in lower -> {
                 prefs.edit().remove("memories").apply()
@@ -270,9 +270,9 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
                 }.filter { it.second > 0 }.sortedByDescending { it.second }.take(5).map { it.first }
             } else emptyList()
             val promptForAi = if (relevantMemories.isNotEmpty()) {
-                "Relevant saved memories (use only when helpful):\\n" +
-                    relevantMemories.joinToString("\\n") { "- $it" } +
-                    "\\n\\nUser request: $text"
+                "Relevant saved memories (use only when helpful):\n" +
+                    relevantMemories.joinToString("\n") { "- $it" } +
+                    "\n\nUser request: $text"
             } else text
             status = if (relevantMemories.isEmpty()) "THINKING…" else "THINKING · ${relevantMemories.size} MEMORIES SHARED"
             Thread {
