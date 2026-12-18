@@ -80,3 +80,14 @@ GitHub Actions builds a debug APK on pushes to `main`. A successful cloud build 
 - Any future background listening mode must show a persistent notification and have an obvious stop control.
 - Require user review before sending messages, changing accounts, or performing consequential actions.
 - Never claim an action succeeded unless Android or the connected service confirms it.
+
+
+## On-device AI integration (v1.6.0 · build verification pending)
+
+- Added Google's LiteRT-LM Android runtime (0.18.0) using its Kotlin API.
+- Added an explicit AI-settings download flow for the Qwen3-0.6B LiteRT-LM artifact. The 614 MB model is stored in app-private files and is never bundled in the APK.
+- Download is user-initiated, reports progress, checks the exact expected byte count, and verifies SHA-256 before making the model available.
+- The local engine uses the CPU backend for broad device compatibility and initializes on a dedicated single-thread worker, not the UI thread.
+- When the verified local model is installed, ULTRON tries it before optional cloud providers. No API key is required for local inference; cloud providers remain optional.
+- The model can consume substantial RAM and may be slow or unavailable on some phones. Actual compatibility and performance must be tested on the target Motorola device. The first model download requires internet and about 614 MB of data plus storage; subsequent inference can run offline.
+- No model file is included in the APK. The user must explicitly approve the download in AI settings.
