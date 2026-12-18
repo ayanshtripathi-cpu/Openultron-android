@@ -14,8 +14,34 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+enum class AiProvider(
+    val id: String,
+    val label: String,
+    val endpoint: String,
+    val model: String,
+    val protocol: Protocol
+) {
+    OPENAI("openai", "OpenAI", "https://api.openai.com/v1", "gpt-6-luna", Protocol.OPENAI_COMPATIBLE),
+    GEMINI("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-4-hydrogen", Protocol.GEMINI),
+    CLAUDE("claude", "Anthropic Claude", "https://api.anthropic.com/v1", "claude-haiku-5-5", Protocol.ANTHROPIC),
+    GROK("grok", "xAI Grok", "https://api.x.ai/v1", "", Protocol.OPENAI_COMPATIBLE),
+    DEEPSEEK("deepseek", "DeepSeek", "https://api.deepseek.com", "deepseek-flash", Protocol.OPENAI_COMPATIBLE),
+    MISTRAL("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-small-latest", Protocol.OPENAI_COMPATIBLE),
+    OPENROUTER("openrouter", "OpenRouter (multi-model)", "https://openrouter.ai/api/v1", "", Protocol.OPENAI_COMPATIBLE),
+    CUSTOM("custom", "Custom OpenAI-compatible", "", "", Protocol.OPENAI_COMPATIBLE)
+}
+
+enum class Protocol { OPENAI_COMPATIBLE, GEMINI, ANTHROPIC }
+
+data class AiProfile(
+    val provider: AiProvider,
+    val endpoint: String,
+    val model: String,
+    val apiKey: String
+)
+
 object UltronSecureStore {
-    private const val KEY_ALIAS = "ultron_ai_key_v1"
+    private const val KEY_ALIAS = "ultron_ai_key_v2"
     private const val PREFS = "ultron_secure"
 
     private fun secretKey(): SecretKey {
@@ -35,20 +61,22 @@ object UltronSecureStore {
         return generator.generateKey()
     }
 
-    fun saveApiKey(context: Context, value: String) {
+    fun saveApiKey(context: Context, providerId: String, value: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val name = "api_key_$providerId"
         if (value.isBlank()) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("api_key").apply()
+            prefs.edit().remove(name).apply()
             return
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("api_key", Base64.encodeToString(encrypted, Base64.NO_WRAP)).apply()
+        prefs.edit().putString(name, Base64.encodeToString(encrypted, Base64.NO_WRAP)).apply()
     }
 
-    fun readApiKey(context: Context): String {
-        val encoded = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("api_key", null) ?: return ""
+    fun readApiKey(context: Context, providerId: String): String {
+        val encoded = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("api_key_$providerId", null) ?: return ""
         return try {
             val bytes = Base64.decode(encoded, Base64.NO_WRAP)
             val iv = bytes.copyOfRange(0, 12)
@@ -56,53 +84,156 @@ object UltronSecureStore {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(payload), Charsets.UTF_8)
-        } catch (_: Exception) {
-            ""
-        }
+        } catch (_: Exception) { "" }
     }
 }
 
 object UltronAiGateway {
-    fun ask(endpoint: String, model: String, apiKey: String, prompt: String): String {
-        if (endpoint.isBlank() || model.isBlank() || apiKey.isBlank()) {
-            return "AI is not configured yet. Open Settings and add a compatible provider endpoint, model, and API key."
+    private const val PREFS = "ultron_ai_profiles"
+    private const val PROFILE_ORDER = "provider_order"
+
+    fun saveProfile(context: Context, provider: AiProvider, endpoint: String, model: String, apiKey: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val profiles = readProfilesJson(prefs)
+        profiles.put(provider.id, JSONObject()
+            .put("endpoint", endpoint.trim().trimEnd('/'))
+            .put("model", model.trim()))
+        val order = prefs.getString(PROFILE_ORDER, "")!!.split(",").filter { it.isNotBlank() }.toMutableList()
+        if (!order.contains(provider.id)) order.add(provider.id)
+        prefs.edit().putString("profiles", profiles.toString())
+            .putString(PROFILE_ORDER, order.joinToString(",")).apply()
+        UltronSecureStore.saveApiKey(context, provider.id, apiKey.trim())
+    }
+
+    fun removeProfile(context: Context, provider: AiProvider) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val profiles = readProfilesJson(prefs)
+        profiles.remove(provider.id)
+        val order = prefs.getString(PROFILE_ORDER, "").orEmpty().split(",").filter { it.isNotBlank() && it != provider.id }
+        prefs.edit().putString("profiles", profiles.toString()).putString(PROFILE_ORDER, order.joinToString(",")).apply()
+        UltronSecureStore.saveApiKey(context, provider.id, "")
+    }
+
+    fun getProfile(context: Context, provider: AiProvider): AiProfile? {
+        val obj = readProfilesJson(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)).optJSONObject(provider.id)
+            ?: return null
+        return AiProfile(provider, obj.optString("endpoint"), obj.optString("model"),
+            UltronSecureStore.readApiKey(context, provider.id))
+    }
+
+    fun configuredProviders(context: Context): List<AiProvider> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val profiles = readProfilesJson(prefs)
+        val order = prefs.getString(PROFILE_ORDER, "").orEmpty().split(",")
+        return order.mapNotNull { id -> AiProvider.values().firstOrNull { it.id == id } }
+            .filter { provider ->
+                val p = profiles.optJSONObject(provider.id)
+                p != null && p.optString("endpoint").isNotBlank() &&
+                    p.optString("model").isNotBlank() &&
+                    UltronSecureStore.readApiKey(context, provider.id).isNotBlank()
+            }
+    }
+
+    fun askWithFallback(context: Context, prompt: String, history: List<String> = emptyList()): String {
+        val providers = configuredProviders(context)
+        if (providers.isEmpty()) return "AI is not configured. Open Settings, choose a provider, and add its model ID and API key. API access may have usage charges; check with a parent or guardian before enabling a paid service."
+        val failures = mutableListOf<String>()
+        for (provider in providers) {
+            val profile = getProfile(context, provider) ?: continue
+            val result = ask(profile, prompt, history)
+            if (result.first) return "[${provider.label} · ${profile.model}]\n${result.second}"
+            failures.add("${provider.label}: ${result.second}")
         }
+        return "All configured AI providers failed. " + failures.joinToString(" | ").take(700)
+    }
+
+    private fun readProfilesJson(prefs: android.content.SharedPreferences): JSONObject =
+        try { JSONObject(prefs.getString("profiles", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+
+    private fun ask(profile: AiProfile, prompt: String, history: List<String>): Pair<Boolean, String> {
+        if (profile.endpoint.isBlank() || profile.model.isBlank() || profile.apiKey.isBlank())
+            return false to "Provider settings are incomplete."
         var connection: HttpURLConnection? = null
         return try {
-            val base = endpoint.trim().trimEnd('/')
-            val url = URL("$base/chat/completions")
-            connection = (url.openConnection() as HttpURLConnection).apply {
+            val urlString = when (profile.provider.protocol) {
+                Protocol.GEMINI -> "${profile.endpoint.trimEnd('/')}/models/${profile.model}:generateContent?key=${java.net.URLEncoder.encode(profile.apiKey, "UTF-8")}"
+                Protocol.ANTHROPIC -> "${profile.endpoint.trimEnd('/')}/messages"
+                Protocol.OPENAI_COMPATIBLE -> "${profile.endpoint.trimEnd('/')}/chat/completions"
+            }
+            connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 15000
-                readTimeout = 30000
+                connectTimeout = 12000
+                readTimeout = 45000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("Authorization", "Bearer $apiKey")
+                when (profile.provider.protocol) {
+                    Protocol.OPENAI_COMPATIBLE -> setRequestProperty("Authorization", "Bearer ${profile.apiKey}")
+                    Protocol.ANTHROPIC -> {
+                        setRequestProperty("x-api-key", profile.apiKey)
+                        setRequestProperty("anthropic-version", "2023-06-01")
+                    }
+                    Protocol.GEMINI -> Unit
+                }
             }
-            val body = JSONObject()
-                .put("model", model)
-                .put("temperature", 0.6)
-                .put("messages", JSONArray().put(
-                    JSONObject().put("role", "system")
-                        .put("content", "You are ULTRON, a helpful Android voice assistant. Be concise, clear, and honest. Never claim to have performed phone actions unless the app confirms them.")
-                ).put(
-                    JSONObject().put("role", "user").put("content", prompt)
-                ))
+            val body = when (profile.provider.protocol) {
+                Protocol.OPENAI_COMPATIBLE -> {
+                    val msgs = JSONArray().put(JSONObject().put("role", "system")
+                        .put("content", "You are ULTRON, a helpful Android voice assistant. Be concise, clear, and honest. Never claim phone actions succeeded unless Android confirms them. Ask before consequential actions."))
+                    history.takeLast(8).forEach { line ->
+                        val isUser = line.startsWith("YOU: ")
+                        val content = line.substringAfter(": ", line)
+                        msgs.put(JSONObject().put("role", if (isUser) "user" else "assistant").put("content", content))
+                    }
+                    msgs.put(JSONObject().put("role", "user").put("content", prompt))
+                    JSONObject().put("model", profile.model).put("temperature", 0.5).put("messages", msgs)
+                }
+                Protocol.GEMINI -> {
+                    val contents = JSONArray()
+                    history.takeLast(6).forEach { line ->
+                        val isUser = line.startsWith("YOU: ")
+                        val content = line.substringAfter(": ", line)
+                        contents.put(JSONObject().put("role", if (isUser) "user" else "model")
+                            .put("parts", JSONArray().put(JSONObject().put("text", content))))
+                    }
+                    contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
+                    JSONObject().put("systemInstruction", JSONObject().put("parts",
+                        JSONArray().put(JSONObject().put("text", "You are ULTRON, a concise and honest Android voice assistant."))))
+                        .put("contents", contents)
+                }
+                Protocol.ANTHROPIC -> {
+                    val msgs = JSONArray()
+                    history.takeLast(8).forEach { line ->
+                        val isUser = line.startsWith("YOU: ")
+                        msgs.put(JSONObject().put("role", if (isUser) "user" else "assistant")
+                            .put("content", line.substringAfter(": ", line)))
+                    }
+                    msgs.put(JSONObject().put("role", "user").put("content", prompt))
+                    JSONObject().put("model", profile.model).put("max_tokens", 1200)
+                        .put("system", "You are ULTRON, a concise and honest Android voice assistant.")
+                        .put("messages", msgs)
+                }
+            }
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                val detail = try { JSONObject(response).optString("error", response) } catch (_: Exception) { response }
-                "AI provider returned HTTP $code: ${detail.take(240)}"
+                val detail = try { JSONObject(response).optJSONObject("error")?.optString("message")
+                    ?: JSONObject(response).optString("message", response) } catch (_: Exception) { response }
+                false to "HTTP $code: ${detail.take(180)}"
             } else {
                 val root = JSONObject(response)
-                root.getJSONArray("choices").getJSONObject(0)
-                    .getJSONObject("message").optString("content", "I received an empty response.")
-                    .trim().ifBlank { "I received an empty response." }
+                val answer = when (profile.provider.protocol) {
+                    Protocol.OPENAI_COMPATIBLE -> root.getJSONArray("choices").getJSONObject(0)
+                        .getJSONObject("message").optString("content")
+                    Protocol.GEMINI -> root.getJSONArray("candidates").getJSONObject(0)
+                        .getJSONObject("content").getJSONArray("parts").getJSONObject(0).optString("text")
+                    Protocol.ANTHROPIC -> root.getJSONArray("content").getJSONObject(0).optString("text")
+                }
+                if (answer.isBlank()) false to "Provider returned an empty response." else true to answer.trim()
             }
         } catch (e: Exception) {
-            "I couldn't reach the AI provider. Check the internet connection and provider settings. (${e.javaClass.simpleName})"
+            false to "Connection error (${e.javaClass.simpleName})."
         } finally {
             connection?.disconnect()
         }
