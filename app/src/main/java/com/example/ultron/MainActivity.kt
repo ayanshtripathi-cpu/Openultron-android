@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN")
         }
-        setContent { UltronScreen(onSpeak = { reply ->
+        setContent { UltronScreen(initialPrompt = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(), onSpeak = { reply ->
             val selected = getSharedPreferences("ultron_chat", MODE_PRIVATE).getString("voice_language", "en-IN") ?: "en-IN"
             val locale = when (selected) {
                 "hi-IN" -> Locale("hi", "IN")
@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun UltronScreen(onSpeak: (String) -> Unit) {
+private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ultron_chat", Context.MODE_PRIVATE) }
     val messages = remember {
@@ -82,9 +82,9 @@ private fun UltronScreen(onSpeak: (String) -> Unit) {
             prefs.getString("history", "")?.lines()?.filter { it.isNotBlank() }?.forEach { add(it) }
         }
     }
-    var draft by remember { mutableStateOf("") }
+    var draft by remember { mutableStateOf(initialPrompt.orEmpty()) }
     var listening by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("READY") }
+    var status by remember { mutableStateOf(if (initialPrompt.isNullOrBlank()) "READY" else "SHARED TEXT READY — REVIEW AND SEND") }
     var showSettings by remember { mutableStateOf(false) }
 
     fun saveHistory() {
