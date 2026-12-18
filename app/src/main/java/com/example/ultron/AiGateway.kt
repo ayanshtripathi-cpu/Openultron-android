@@ -143,7 +143,7 @@ object UltronAiGateway {
         val failures = mutableListOf<String>()
         for (provider in providers) {
             val profile = getProfile(context, provider) ?: continue
-            val result = ask(profile, redactSecrets(prompt), history.map { redactSecrets(it) })
+            val result = ask(profile, redactSecrets(prompt), history.map { redactSecrets(it) }, context)
             if (result.first) return "[Auto route: $task · ${provider.label} · ${profile.model}]\n${result.second}"
             failures.add("${provider.label}: ${result.second}")
         }
@@ -231,17 +231,18 @@ object UltronAiGateway {
     private fun readProfilesJson(prefs: android.content.SharedPreferences): JSONObject =
         try { JSONObject(prefs.getString("profiles", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
 
-    private fun ask(profile: AiProfile, prompt: String, history: List<String>): Pair<Boolean, String> {
+
+    private fun ask(profile: AiProfile, prompt: String, history: List<String>, context: Context): Pair<Boolean, String> {
         if (profile.endpoint.isBlank() || profile.model.isBlank() || profile.apiKey.isBlank())
             return false to "Provider settings are incomplete."
-        var connection: HttpURLConnection? = null
-        return try {
-            val urlString = when (profile.provider.protocol) {
-                Protocol.GEMINI -> "${profile.endpoint.trimEnd('/')}/models/${profile.model}:generateContent"
-                Protocol.ANTHROPIC -> "${profile.endpoint.trimEnd('/')}/messages"
-                Protocol.OPENAI_COMPATIBLE -> "${profile.endpoint.trimEnd('/')}/chat/completions"
-            }
-            connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
+        val urlString = when (profile.provider.protocol) {
+            Protocol.GEMINI -> "${profile.endpoint.trimEnd('/')}/models/${profile.model}:generateContent"
+            Protocol.ANTHROPIC -> "${profile.endpoint.trimEnd('/')}/messages"
+            Protocol.OPENAI_COMPATIBLE -> "${profile.endpoint.trimEnd('/')}/chat/completions"
+        }
+
+        fun post(payload: JSONObject): Pair<Int, String> {
+            val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 12000
                 readTimeout = 45000
@@ -256,28 +257,46 @@ object UltronAiGateway {
                     Protocol.GEMINI -> setRequestProperty("x-goog-api-key", profile.apiKey)
                 }
             }
-            val body = when (profile.provider.protocol) {
+            return try {
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                code to (stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+        return try {
+            val body: JSONObject
+            val openAiMessages = JSONArray()
+            when (profile.provider.protocol) {
                 Protocol.OPENAI_COMPATIBLE -> {
-                    val msgs = JSONArray().put(JSONObject().put("role", "system")
-                        .put("content", "You are ULTRON, a helpful Android voice assistant. Be concise, clear, and honest. Never claim phone actions succeeded unless Android confirms them. Ask before consequential actions."))
+                    openAiMessages.put(JSONObject().put("role", "system").put(
+                        "content",
+                        "You are ULTRON, a helpful Android voice assistant. Be concise, clear, and honest. " +
+                            "You may call the provided read-only tools for device time, date, and battery. " +
+                            "Never claim an action succeeded unless Android confirms it."
+                    ))
                     history.takeLast(8).forEach { line ->
                         val isUser = line.startsWith("YOU: ")
-                        val content = line.substringAfter(": ", line)
-                        msgs.put(JSONObject().put("role", if (isUser) "user" else "assistant").put("content", content))
+                        openAiMessages.put(JSONObject().put("role", if (isUser) "user" else "assistant")
+                            .put("content", line.substringAfter(": ", line)))
                     }
-                    msgs.put(JSONObject().put("role", "user").put("content", prompt))
-                    JSONObject().put("model", profile.model).put("temperature", 0.5).put("messages", msgs)
+                    openAiMessages.put(JSONObject().put("role", "user").put("content", prompt))
+                    body = JSONObject().put("model", profile.model).put("temperature", 0.5)
+                        .put("messages", openAiMessages).put("tools", readOnlyToolDefinitions())
+                        .put("tool_choice", "auto")
                 }
                 Protocol.GEMINI -> {
                     val contents = JSONArray()
                     history.takeLast(6).forEach { line ->
                         val isUser = line.startsWith("YOU: ")
-                        val content = line.substringAfter(": ", line)
                         contents.put(JSONObject().put("role", if (isUser) "user" else "model")
-                            .put("parts", JSONArray().put(JSONObject().put("text", content))))
+                            .put("parts", JSONArray().put(JSONObject().put("text", line.substringAfter(": ", line)))))
                     }
                     contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
-                    JSONObject().put("systemInstruction", JSONObject().put("parts",
+                    body = JSONObject().put("systemInstruction", JSONObject().put("parts",
                         JSONArray().put(JSONObject().put("text", "You are ULTRON, a concise and honest Android voice assistant."))))
                         .put("contents", contents)
                 }
@@ -289,34 +308,69 @@ object UltronAiGateway {
                             .put("content", line.substringAfter(": ", line)))
                     }
                     msgs.put(JSONObject().put("role", "user").put("content", prompt))
-                    JSONObject().put("model", profile.model).put("max_tokens", 1200)
+                    body = JSONObject().put("model", profile.model).put("max_tokens", 1200)
                         .put("system", "You are ULTRON, a concise and honest Android voice assistant.")
                         .put("messages", msgs)
                 }
             }
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+
+            val (code, response) = post(body)
             if (code !in 200..299) {
-                val detail = try { JSONObject(response).optJSONObject("error")?.optString("message")
-                    ?: JSONObject(response).optString("message", response) } catch (_: Exception) { response }
-                false to "HTTP $code: ${detail.take(180)}"
-            } else {
-                val root = JSONObject(response)
-                val answer = when (profile.provider.protocol) {
-                    Protocol.OPENAI_COMPATIBLE -> root.getJSONArray("choices").getJSONObject(0)
-                        .getJSONObject("message").optString("content")
-                    Protocol.GEMINI -> root.getJSONArray("candidates").getJSONObject(0)
-                        .getJSONObject("content").getJSONArray("parts").getJSONObject(0).optString("text")
-                    Protocol.ANTHROPIC -> root.getJSONArray("content").getJSONObject(0).optString("text")
-                }
-                if (answer.isBlank()) false to "Provider returned an empty response." else true to answer.trim()
+                val detail = try {
+                    JSONObject(response).optJSONObject("error")?.optString("message")
+                        ?: JSONObject(response).optString("message", response)
+                } catch (_: Exception) { response }
+                return false to "HTTP $code: ${detail.take(180)}"
             }
+
+            val root = JSONObject(response)
+            val answer = if (profile.provider.protocol == Protocol.OPENAI_COMPATIBLE) {
+                val firstMessage = root.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+                val calls = firstMessage.optJSONArray("tool_calls")
+                if (calls != null && calls.length() > 0) {
+                    openAiMessages.put(firstMessage)
+                    for (index in 0 until calls.length()) {
+                        val call = calls.getJSONObject(index)
+                        val function = call.optJSONObject("function") ?: JSONObject()
+                        val toolName = function.optString("name")
+                        val toolResult = UltronAndroidTools.executeReadOnlyTool(context, toolName)
+                        openAiMessages.put(JSONObject().put("role", "tool")
+                            .put("tool_call_id", call.optString("id"))
+                            .put("content", toolResult))
+                    }
+                    val followUp = JSONObject().put("model", profile.model).put("temperature", 0.5)
+                        .put("messages", openAiMessages)
+                    val (followCode, followResponse) = post(followUp)
+                    if (followCode !in 200..299) {
+                        "I checked the requested device information, but the provider couldn't finish the answer."
+                    } else {
+                        JSONObject(followResponse).getJSONArray("choices").getJSONObject(0)
+                            .getJSONObject("message").optString("content")
+                    }
+                } else firstMessage.optString("content")
+            } else if (profile.provider.protocol == Protocol.GEMINI) {
+                root.getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0).optString("text")
+            } else {
+                root.getJSONArray("content").getJSONObject(0).optString("text")
+            }
+            if (answer.isBlank()) false to "Provider returned an empty response." else true to answer.trim()
         } catch (e: Exception) {
             false to "Connection error (${e.javaClass.simpleName})."
-        } finally {
-            connection?.disconnect()
         }
     }
+
+    private fun readOnlyToolDefinitions(): JSONArray {
+        fun tool(name: String, description: String): JSONObject {
+            val function = JSONObject().put("name", name).put("description", description)
+                .put("parameters", JSONObject().put("type", "object")
+                    .put("properties", JSONObject()).put("required", JSONArray()))
+            return JSONObject().put("type", "function").put("function", function)
+        }
+        return JSONArray()
+            .put(tool("get_current_time", "Read the current local device time."))
+            .put(tool("get_current_date", "Read today's local device date."))
+            .put(tool("get_battery_level", "Read the current phone battery percentage."))
+    }
+
 }
