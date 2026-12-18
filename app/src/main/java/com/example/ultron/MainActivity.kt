@@ -1,0 +1,191 @@
+package com.example.ultron
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+    private var tts: TextToSpeech? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN")
+        }
+        setContent { UltronScreen(onSpeak = { tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "ultron_reply") }) }
+    }
+
+    override fun onDestroy() {
+        tts?.stop()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun UltronScreen(onSpeak: (String) -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ultron_chat", Context.MODE_PRIVATE) }
+    val messages = remember {
+        mutableStateListOf<String>().apply {
+            prefs.getString("history", "")?.lines()?.filter { it.isNotBlank() }?.forEach { add(it) }
+        }
+    }
+    var draft by remember { mutableStateOf("") }
+    var listening by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("READY") }
+
+    fun saveHistory() {
+        prefs.edit().putString("history", messages.takeLast(80).joinToString("\n")).apply()
+    }
+    fun replyTo(text: String) {
+        val lower = text.lowercase(Locale.getDefault())
+        val reply = when {
+            "time" in lower -> "The time is " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+            "date" in lower || "today" in lower -> "Today is " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
+            "hello" in lower || "hi" in lower || "hey" in lower -> "Hello. ULTRON is online and ready."
+            "help" in lower -> "I can answer basic offline questions, tell you the time and date, speak replies, and create a test reminder."
+            else -> "I can handle basic offline commands in this first model. Connected AI and deeper phone actions will be added in later stages."
+        }
+        messages.add("YOU: $text")
+        messages.add("ULTRON: $reply")
+        saveHistory()
+        onSpeak(reply)
+        status = "READY"
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) status = "MICROPHONE PERMISSION GRANTED — TAP MIC AGAIN"
+        else status = "MICROPHONE PERMISSION DENIED"
+    }
+
+    val speechRecognizer = remember {
+        if (SpeechRecognizer.isRecognitionAvailable(context)) SpeechRecognizer.createSpeechRecognizer(context) else null
+    }
+    DisposableEffect(speechRecognizer) {
+        onDispose { speechRecognizer?.destroy() }
+    }
+
+    fun startListening() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        if (speechRecognizer == null) { status = "SPEECH RECOGNITION UNAVAILABLE"; return }
+        listening = true
+        status = "LISTENING…"
+        speechRecognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { listening = false }
+            override fun onError(error: Int) { listening = false; status = "VOICE INPUT FAILED — TRY AGAIN" }
+            override fun onResults(results: Bundle?) {
+                listening = false
+                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!spoken.isNullOrBlank()) replyTo(spoken) else status = "DIDN'T CATCH THAT"
+            }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        }
+        speechRecognizer.startListening(intent)
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = Color(0xFFFF4545), background = Color(0xFF090909), surface = Color(0xFF171717)
+    )) {
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF160A0A), Color(0xFF080808))))
+                .padding(18.dp)
+        ) {
+            Text("ULTRON", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Text("PERSONAL ANDROID ASSISTANT", color = Color(0xFFFF7777), fontSize = 10.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(126.dp).background(Color(0xFF351313), CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(92.dp).background(Color(0xFF8D2020), CircleShape), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(58.dp).background(Color(0xFFFF5252), CircleShape))
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(status, color = Color(0xFFFF8585), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Spacer(Modifier.height(14.dp))
+            Text("CONVERSATION", color = Color.LightGray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)) {
+                items(messages) { line ->
+                    Text(line, color = if (line.startsWith("YOU:")) Color.White else Color(0xFFFFB3B3),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp))
+                }
+            }
+            OutlinedTextField(
+                value = draft, onValueChange = { draft = it }, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Message ULTRON…", color = Color.Gray) },
+                shape = RoundedCornerShape(18.dp), singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { startListening() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7A2020))) {
+                    Icon(Icons.Default.Mic, contentDescription = "Speak")
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (listening) "Listening" else "Voice")
+                }
+                Button(onClick = { if (draft.isNotBlank()) { val sent = draft.trim(); draft = ""; replyTo(sent) } },
+                    modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7A2020))) {
+                    Icon(Icons.Default.Send, contentDescription = "Send")
+                    Spacer(Modifier.width(6.dp))
+                    Text("Send")
+                }
+            }
+            TextButton(onClick = {
+                val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val intent = Intent(context, ReminderReceiver::class.java).putExtra("message", "Your ULTRON test reminder.")
+                val pending = PendingIntent.getBroadcast(context, 1001, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                alarm.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60_000L, pending)
+                status = "TEST REMINDER SET FOR 1 MINUTE"
+            }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text("Set 1-minute test reminder", color = Color(0xFFFF9999))
+            }
+        }
+    }
+}
