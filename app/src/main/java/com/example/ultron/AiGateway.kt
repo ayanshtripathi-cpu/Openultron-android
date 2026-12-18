@@ -8,6 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
 import java.util.Locale
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -90,6 +91,12 @@ object UltronSecureStore {
 }
 
 object UltronAiGateway {
+    internal fun isSecureEndpoint(endpoint: String): Boolean = try {
+        val uri = URI(endpoint.trim())
+        uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank() &&
+            uri.userInfo == null && uri.query == null && uri.fragment == null
+    } catch (_: Exception) { false }
+
     private const val PREFS = "ultron_ai_profiles"
     private const val PROFILE_ORDER = "provider_order"
 
@@ -151,8 +158,11 @@ object UltronAiGateway {
     }
 
     fun fetchModels(profile: AiProfile): List<String> {
-        require(profile.endpoint.isNotBlank() && profile.apiKey.isNotBlank()) {
-            "Enter an API endpoint and key before loading models."
+        require(profile.apiKey.isNotBlank()) {
+            "Enter an API key before loading models."
+        }
+        require(isSecureEndpoint(profile.endpoint)) {
+            "Use a valid HTTPS API endpoint. HTTP endpoints are blocked to protect your API key."
         }
         var connection: HttpURLConnection? = null
         return try {
@@ -173,7 +183,7 @@ object UltronAiGateway {
             }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val payload = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val payload = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) throw IllegalStateException("Model list request failed (HTTP $code).")
             val root = JSONObject(payload)
             val array = when {
@@ -235,6 +245,8 @@ object UltronAiGateway {
     private fun ask(profile: AiProfile, prompt: String, history: List<String>, context: Context): Pair<Boolean, String> {
         if (profile.endpoint.isBlank() || profile.model.isBlank() || profile.apiKey.isBlank())
             return false to "Provider settings are incomplete."
+        if (!isSecureEndpoint(profile.endpoint))
+            return false to "Use a valid HTTPS API endpoint. HTTP endpoints are blocked to protect your API key."
         val urlString = when (profile.provider.protocol) {
             Protocol.GEMINI -> "${profile.endpoint.trimEnd('/')}/models/${profile.model}:generateContent"
             Protocol.ANTHROPIC -> "${profile.endpoint.trimEnd('/')}/messages"
@@ -247,7 +259,8 @@ object UltronAiGateway {
                 connectTimeout = 12000
                 readTimeout = 45000
                 doOutput = true
-                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 when (profile.provider.protocol) {
                     Protocol.OPENAI_COMPATIBLE -> setRequestProperty("Authorization", "Bearer ${profile.apiKey}")
                     Protocol.ANTHROPIC -> {
