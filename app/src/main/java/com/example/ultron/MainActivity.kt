@@ -126,7 +126,13 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                 messages.add("ULTRON: File preview (local only; not sent to AI):\n" +
                     if (preview.isBlank()) "The selected file is empty or could not be read as text."
                     else preview)
-                status = "FILE PREVIEW READY · LOCAL ONLY"
+                val indexed = UltronKnowledge.indexText(
+                    context,
+                    uri.lastPathSegment?.substringAfterLast('/')?.take(120) ?: "Saved text",
+                    preview
+                )
+                status = if (indexed) "FILE SAVED TO OFFLINE KNOWLEDGE · LOCAL ONLY"
+                    else "FILE PREVIEW READY · NOT INDEXED"
             } catch (_: Exception) {
                 messages.add("ULTRON: I couldn't read that text file.")
                 status = "FILE READ FAILED"
