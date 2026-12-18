@@ -86,6 +86,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
     }
     var draft by remember { mutableStateOf(initialPrompt.orEmpty()) }
     var listening by remember { mutableStateOf(false) }
+    var speechCancelRequested by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (initialPrompt.isNullOrBlank()) "READY" else "SHARED TEXT READY — REVIEW AND SEND") }
     var showSettings by remember { mutableStateOf(false) }
     var pendingCallNumber by remember { mutableStateOf<String?>(null) }
@@ -362,6 +363,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
             return
         }
         if (speechRecognizer == null) { status = "SPEECH RECOGNITION UNAVAILABLE"; return }
+        speechCancelRequested = false
         listening = true
         status = "LISTENING…"
         speechRecognizer.setRecognitionListener(object : RecognitionListener {
@@ -370,9 +372,13 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { listening = false }
-            override fun onError(error: Int) { listening = false; status = "VOICE INPUT FAILED — TRY AGAIN" }
+            override fun onError(error: Int) {
+                listening = false
+                if (!speechCancelRequested) status = "VOICE INPUT FAILED — TRY AGAIN"
+            }
             override fun onResults(results: Bundle?) {
                 listening = false
+                if (speechCancelRequested) return
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (!spoken.isNullOrBlank()) replyTo(spoken) else status = "DIDN'T CATCH THAT"
             }
@@ -579,6 +585,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                     Text(if (listening) "Listening" else "Voice")
                 }
                 Button(onClick = {
+                    speechCancelRequested = true
                     speechRecognizer?.cancel()
                     listening = false
                     onStopSpeak()
