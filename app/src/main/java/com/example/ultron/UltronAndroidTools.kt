@@ -2,10 +2,13 @@ package com.example.ultron
 
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.provider.CalendarContract
 import android.provider.AlarmClock
 import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.Date
 
 /**
  * Safe Android-native equivalents for selected OpenUltron tools.
@@ -13,6 +16,23 @@ import java.util.Locale
  * this class never sends email or creates events silently.
  */
 object UltronAndroidTools {
+    fun executeReadOnlyTool(context: Context, name: String): String {
+        return when (name) {
+            "get_current_time" ->
+                "Current device time: " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+            "get_current_date" ->
+                "Current device date: " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
+            "get_battery_level" -> {
+                val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+                if (level >= 0 && scale > 0) "Battery level: ${(level * 100) / scale}%"
+                else "Battery level is currently unavailable."
+            }
+            else -> "That read-only tool is not available."
+        }
+    }
+
     fun handle(context: Context, text: String): String? {
         val trimmed = text.trim()
         val lower = trimmed.lowercase(Locale.ROOT)
