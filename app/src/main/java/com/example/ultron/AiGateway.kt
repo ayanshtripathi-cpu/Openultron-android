@@ -157,6 +157,28 @@ object UltronAiGateway {
         return "All configured AI providers failed. " + failures.joinToString(" | ").take(700)
     }
 
+    internal fun parseModelIds(provider: AiProvider, payload: String): List<String> {
+        val root = JSONObject(payload)
+        val array = when {
+            root.has("data") -> root.optJSONArray("data")
+            root.has("models") -> root.optJSONArray("models")
+            else -> null
+        } ?: JSONArray()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            if (provider.protocol == Protocol.GEMINI) {
+                val methods = item.optJSONArray("supportedGenerationMethods")
+                val canGenerate = methods != null && (0 until methods.length()).any {
+                    methods.optString(it) == "generateContent"
+                }
+                if (!canGenerate) return@mapNotNull null
+            }
+            val id = item.optString("id").ifBlank { item.optString("name") }
+                .removePrefix("models/")
+            id.takeIf { it.isNotBlank() }
+        }.distinct().sorted()
+    }
+
     fun fetchModels(profile: AiProfile): List<String> {
         require(profile.apiKey.isNotBlank()) {
             "Enter an API key before loading models."
@@ -185,18 +207,7 @@ object UltronAiGateway {
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val payload = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) throw IllegalStateException("Model list request failed (HTTP $code).")
-            val root = JSONObject(payload)
-            val array = when {
-                root.has("data") -> root.optJSONArray("data")
-                root.has("models") -> root.optJSONArray("models")
-                else -> null
-            } ?: JSONArray()
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val id = item.optString("id").ifBlank { item.optString("name") }
-                    .removePrefix("models/")
-                id.takeIf { it.isNotBlank() }
-            }.distinct().sorted()
+            parseModelIds(profile.provider, payload)
         } finally {
             connection?.disconnect()
         }
@@ -248,7 +259,7 @@ object UltronAiGateway {
         if (!isSecureEndpoint(profile.endpoint))
             return false to "Use a valid HTTPS API endpoint. HTTP endpoints are blocked to protect your API key."
         val urlString = when (profile.provider.protocol) {
-            Protocol.GEMINI -> "${profile.endpoint.trimEnd('/')}/models/${profile.model}:generateContent"
+            Protocol.GEMINI -> "${profile.endpoint.trimEnd('/')}/models/${java.net.URLEncoder.encode(profile.model, "UTF-8").replace("+", "%20")}:generateContent"
             Protocol.ANTHROPIC -> "${profile.endpoint.trimEnd('/')}/messages"
             Protocol.OPENAI_COMPATIBLE -> "${profile.endpoint.trimEnd('/')}/chat/completions"
         }
@@ -274,7 +285,7 @@ object UltronAiGateway {
                 connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                code to (stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+                code to (stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty())
             } finally {
                 connection.disconnect()
             }
