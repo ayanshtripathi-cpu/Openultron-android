@@ -28,7 +28,7 @@ This project is an Android-native adaptation of [OpenUltron](https://github.com/
 | Hands-free wake word | Explicit opt-in foreground microphone service with visible notification | Pending; Android background limits apply |
 | Voice ID | On-device speaker verification with enrollment and delete controls | Pending; privacy and performance review |
 | Voice HUD / orb | In-app animated assistant states and optional Android overlay only after permission | Basic in-app orb; richer states pending |
-| Instant device actions | Android intents and supported system APIs | Partial: app launch, volume, battery, alarm, navigation |
+| AI tool use | Model-directed function calls to a restricted Android tool registry | OpenAI-compatible models can call read-only time/date/battery tools; broader tool registry and native Gemini/Claude function calling pending |\n| Instant device actions | Android intents and supported system APIs | Partial: app launch, volume, battery, alarm, navigation |
 | Memory | Local persistent memory with retrieval and context injection | Command-based memory plus opt-in keyword-matched context; richer semantic retrieval and memory manager pending |
 | Web search and weather | Browser search and share-to-assistant context handoff; structured results when a safe provider is configured | Browser search and Android text share target; structured web search pending |
 | Reminders and morning brief | AlarmManager/WorkManager notifications and scheduled summaries | Relative reminders only |
