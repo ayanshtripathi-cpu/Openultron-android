@@ -354,6 +354,9 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
             var endpointDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.endpoint ?: AiProvider.OPENAI.endpoint) }
             var modelDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.model ?: AiProvider.OPENAI.model) }
             var keyDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.apiKey ?: "") }
+            var availableModels by remember { mutableStateOf(emptyList<String>()) }
+            var modelsMenuExpanded by remember { mutableStateOf(false) }
+            var loadingModels by remember { mutableStateOf(false) }
             var includeMemories by remember { mutableStateOf(prefs.getBoolean("share_memories_with_ai", false)) }
             AlertDialog(
                 onDismissRequest = { showSettings = false },
@@ -373,6 +376,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
                                         endpointDraft = saved?.endpoint ?: provider.endpoint
                                         modelDraft = saved?.model ?: provider.model
                                         keyDraft = saved?.apiKey ?: ""
+                                        availableModels = emptyList()
                                         providerMenu = false
                                     })
                                 }
@@ -380,6 +384,41 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit) {
                         }
                         OutlinedTextField(value = endpointDraft, onValueChange = { endpointDraft = it }, label = { Text("API base URL") }, singleLine = true)
                         OutlinedTextField(value = modelDraft, onValueChange = { modelDraft = it }, label = { Text("Exact model ID") }, singleLine = true)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(enabled = !loadingModels, onClick = {
+                                loadingModels = true
+                                val profile = AiProfile(selectedProvider, endpointDraft.trim(), modelDraft.trim(), keyDraft.trim())
+                                Thread {
+                                    try {
+                                        val found = UltronAiGateway.fetchModels(profile)
+                                        Handler(Looper.getMainLooper()).post {
+                                            availableModels = found
+                                            loadingModels = false
+                                            status = if (found.isEmpty()) "NO MODELS RETURNED BY PROVIDER" else "LOADED ${found.size} MODELS"
+                                            modelsMenuExpanded = found.isNotEmpty()
+                                        }
+                                    } catch (e: Exception) {
+                                        Handler(Looper.getMainLooper()).post {
+                                            loadingModels = false
+                                            status = "MODEL DISCOVERY FAILED · ${e.message?.take(55) ?: "CHECK PROVIDER SETTINGS"}"
+                                        }
+                                    }
+                                }.start()
+                            }) { Text(if (loadingModels) "LOADING…" else "LOAD MODELS") }
+                            Box {
+                                TextButton(enabled = availableModels.isNotEmpty(), onClick = { modelsMenuExpanded = true }) {
+                                    Text("CHOOSE MODEL")
+                                }
+                                DropdownMenu(expanded = modelsMenuExpanded, onDismissRequest = { modelsMenuExpanded = false }) {
+                                    availableModels.take(30).forEach { modelId ->
+                                        DropdownMenuItem(text = { Text(modelId) }, onClick = {
+                                            modelDraft = modelId
+                                            modelsMenuExpanded = false
+                                        })
+                                    }
+                                }
+                            }
+                        }
                         OutlinedTextField(value = keyDraft, onValueChange = { keyDraft = it }, label = { Text("Provider API key") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                         Text("Configured fallback order: " + (UltronAiGateway.configuredProviders(context).joinToString(" → ") { it.label }.ifBlank { "none yet" }), fontSize = 11.sp, color = Color.LightGray)
                         Row(verticalAlignment = Alignment.CenterVertically) {
