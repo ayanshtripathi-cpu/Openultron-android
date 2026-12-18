@@ -21,12 +21,12 @@ enum class AiProvider(
     val model: String,
     val protocol: Protocol
 ) {
-    OPENAI("openai", "OpenAI", "https://api.openai.com/v1", "gpt-6-luna", Protocol.OPENAI_COMPATIBLE),
-    GEMINI("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-4-hydrogen", Protocol.GEMINI),
-    CLAUDE("claude", "Anthropic Claude", "https://api.anthropic.com/v1", "claude-haiku-5-5", Protocol.ANTHROPIC),
+    OPENAI("openai", "OpenAI", "https://api.openai.com/v1", "", Protocol.OPENAI_COMPATIBLE),
+    GEMINI("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta", "", Protocol.GEMINI),
+    CLAUDE("claude", "Anthropic Claude", "https://api.anthropic.com/v1", "", Protocol.ANTHROPIC),
     GROK("grok", "xAI Grok", "https://api.x.ai/v1", "", Protocol.OPENAI_COMPATIBLE),
-    DEEPSEEK("deepseek", "DeepSeek", "https://api.deepseek.com", "deepseek-flash", Protocol.OPENAI_COMPATIBLE),
-    MISTRAL("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-medium-latest", Protocol.OPENAI_COMPATIBLE),
+    DEEPSEEK("deepseek", "DeepSeek", "https://api.deepseek.com", "", Protocol.OPENAI_COMPATIBLE),
+    MISTRAL("mistral", "Mistral", "https://api.mistral.ai/v1", "", Protocol.OPENAI_COMPATIBLE),
     OPENROUTER("openrouter", "OpenRouter (multi-model)", "https://openrouter.ai/api/v1", "", Protocol.OPENAI_COMPATIBLE),
     CUSTOM("custom", "Custom OpenAI-compatible", "", "", Protocol.OPENAI_COMPATIBLE)
 }
@@ -156,7 +156,7 @@ object UltronAiGateway {
         var connection: HttpURLConnection? = null
         return try {
             val urlString = when (profile.provider.protocol) {
-                Protocol.GEMINI -> "${profile.endpoint.trimEnd('/')}/models/${profile.model}:generateContent?key=${java.net.URLEncoder.encode(profile.apiKey, "UTF-8")}"
+                Protocol.GEMINI -> "${profile.endpoint.trimEnd('/')}/models/${profile.model}:generateContent"
                 Protocol.ANTHROPIC -> "${profile.endpoint.trimEnd('/')}/messages"
                 Protocol.OPENAI_COMPATIBLE -> "${profile.endpoint.trimEnd('/')}/chat/completions"
             }
@@ -172,7 +172,7 @@ object UltronAiGateway {
                         setRequestProperty("x-api-key", profile.apiKey)
                         setRequestProperty("anthropic-version", "2023-06-01")
                     }
-                    Protocol.GEMINI -> Unit
+                    Protocol.GEMINI -> setRequestProperty("x-goog-api-key", profile.apiKey)
                 }
             }
             val body = when (profile.provider.protocol) {
