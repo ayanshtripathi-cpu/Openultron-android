@@ -89,6 +89,10 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
     var speechCancelRequested by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (initialPrompt.isNullOrBlank()) "READY" else "SHARED TEXT READY — REVIEW AND SEND") }
     var showSettings by remember { mutableStateOf(false) }
+    var showLocalDownloadConfirm by remember { mutableStateOf(false) }
+    var localDownloadProgress by remember { mutableStateOf<Int?>(null) }
+    var localModelInstalled by remember { mutableStateOf(UltronLocalAi.isModelDownloaded(context)) }
+    var localDownloadMessage by remember { mutableStateOf("") }
     var pendingCallNumber by remember { mutableStateOf<String?>(null) }
     var showCallReview by remember { mutableStateOf(false) }
 
