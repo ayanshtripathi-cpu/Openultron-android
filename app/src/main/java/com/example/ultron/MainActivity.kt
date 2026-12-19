@@ -56,7 +56,8 @@ class MainActivity : ComponentActivity() {
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN")
         }
-        setContent { UltronScreen(initialPrompt = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(), onSpeak = { reply ->
+        setContent { UltronScreen(initialPrompt = (intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)
+            ?: intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT))?.toString(), onSpeak = { reply ->
             val selected = getSharedPreferences("ultron_chat", MODE_PRIVATE).getString("voice_language", "en-IN") ?: "en-IN"
             val locale = when (selected) {
                 "hi-IN" -> Locale("hi", "IN")
