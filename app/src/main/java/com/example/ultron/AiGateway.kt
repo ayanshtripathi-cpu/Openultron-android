@@ -143,33 +143,43 @@ object UltronAiGateway {
     }
 
     fun askWithFallback(context: Context, prompt: String, history: List<String> = emptyList()): String {
-        var localFailure: String? = null
+        val (task, preferred) = routeTask(prompt)
+        val configured = configuredProviders(context)
+        val failures = mutableListOf<String>()
+
+        // Prefer configured online models for stronger reasoning; keep the on-device
+        // model as the private, no-network fallback when providers are unavailable.
+        if (configured.isNotEmpty()) {
+            val providers = (preferred + configured).distinct().filter { it in configured }
+            for (provider in providers) {
+                val profile = getProfile(context, provider) ?: continue
+                val result = ask(profile, redactSecrets(prompt),
+                    history.map { redactSecrets(it) }, context)
+                if (result.first) {
+                    return "[Auto route: $task · ${provider.label} · ${profile.model}]\\n${result.second}"
+                }
+                failures.add("${provider.label}: ${result.second}")
+            }
+        }
+
         if (UltronLocalAi.isModelDownloaded(context)) {
             try {
-                return "[Local AI · Qwen3-0.6B · on-device]\n" + UltronLocalAi.ask(context, prompt, history)
+                val local = UltronLocalAi.ask(context, prompt, history)
+                val fallbackNote = if (failures.isEmpty()) "" else
+                    "\\n\\n[Online providers unavailable; using offline model.]"
+                return "[Local AI · Qwen3-0.6B · on-device]${fallbackNote}\\n${local}"
             } catch (error: Exception) {
-                localFailure = error.cause?.message ?: error.message ?: "Local model could not start."
+                failures.add("Local AI: ${error.cause?.message ?: error.message ?: "could not start"}")
             }
         }
-        val configured = configuredProviders(context)
-        if (configured.isEmpty()) {
-            return if (localFailure != null) {
-                "The local model is installed but couldn't run: $localFailure"
-            } else {
-                "No AI model is configured yet. Open Settings and download the optional 614 MB on-device model. It needs no API key and works offline after download."
-            }
+
+        return if (failures.isEmpty()) {
+            "No AI provider is configured. Open AI Settings to connect a provider, or download the optional 614 MB on-device model for offline use."
+        } else {
+            "All available AI options failed. " + failures.joinToString(" | ").take(700) +
+                if (UltronLocalAi.isModelDownloaded(context)) "" else
+                    " Download the on-device model to enable offline fallback."
         }
-        val (task, preferred) = routeTask(prompt)
-        val providers = (preferred + configured).distinct().filter { it in configured }
-        val failures = mutableListOf<String>()
-        if (localFailure != null) failures.add("Local AI: $localFailure")
-        for (provider in providers) {
-            val profile = getProfile(context, provider) ?: continue
-            val result = ask(profile, redactSecrets(prompt), history.map { redactSecrets(it) }, context)
-            if (result.first) return "[Auto route: $task · ${provider.label} · ${profile.model}]\n${result.second}"
-            failures.add("${provider.label}: ${result.second}")
-        }
-        return "All available AI options failed. " + failures.joinToString(" | ").take(700)
     }
 
     internal fun parseModelIds(provider: AiProvider, payload: String): List<String> {
