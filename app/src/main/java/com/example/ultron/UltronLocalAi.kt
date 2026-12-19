@@ -14,6 +14,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Optional on-device text model. The model is downloaded only after the user
@@ -124,7 +125,7 @@ object UltronLocalAi {
                 val candidate = Engine(
                     EngineConfig(
                         modelPath = modelFile(appContext).absolutePath,
-                        backend = Backend.CPU(),
+                        backend = Backend.CPU(threadCount = 4),
                         cacheDir = appContext.cacheDir.absolutePath
                     )
                 )
@@ -132,7 +133,17 @@ object UltronLocalAi {
                 candidate.initialize()
                 val newConversation = candidate.createConversation(
                     ConversationConfig(
-                        systemInstruction = Contents.of(UltronPersona.SYSTEM)
+                        systemInstruction = Contents.of(
+                            UltronPersona.SYSTEM +
+                                "\nYou are running locally on a phone. Be concise, answer directly, and do not expose private reasoning."
+                        ),
+                        // Qwen3 defaults to unlimited reasoning. Disable it and cap output
+                        // so a small phone does not appear to think forever.
+                        thinkingConfig = com.google.ai.edge.litertlm.ThinkingConfig(
+                            enableThinking = false,
+                            thinkingTokenBudget = 0
+                        ),
+                        maxOutputToken = 256
                     )
                 )
                 engine = candidate
@@ -148,7 +159,7 @@ object UltronLocalAi {
             val fullPrompt = promptParts.joinToString("\n\n")
             val answer = checkNotNull(conversation).sendMessage(fullPrompt).toString().trim()
             answer.ifBlank { "The local model returned an empty response. Please try again." }
-        }.get()
+        }.get(150, TimeUnit.SECONDS)
     }
 
     private fun sha256(file: File): String {
