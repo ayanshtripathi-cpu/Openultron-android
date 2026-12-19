@@ -36,9 +36,9 @@ object UltronAndroidTools {
     fun handle(context: Context, text: String): String? {
         val trimmed = text.trim()
         val lower = trimmed.lowercase(Locale.ROOT)
+        UltronTasks.handle(context, trimmed)?.let { return it }
         return try {
             when {
-                UltronTasks.handle(context, trimmed) != null -> UltronTasks.handle(context, trimmed)!!
                 lower.startsWith("draft email") || lower.startsWith("compose email") -> {
                     val recipient = Regex("(?i)\\bto\\s+([A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,})")
                         .find(trimmed)?.groupValues?.get(1).orEmpty()
