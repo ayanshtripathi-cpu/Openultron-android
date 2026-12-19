@@ -9,6 +9,7 @@ ULTRON is an Android-native adaptation of [OpenUltron](https://github.com/codeWi
 - Spoken replies using Android TextToSpeech.
 - English (India), Hindi, and English (US) voice-language choices.
 - Local saved memories with commands to add, view, and clear them.
+- Offline task manager: add, list, edit, complete, delete, clear completed tasks, and generate a daily task briefing. Task data is stored locally on the device.
 - Optional keyword-matched saved-memory context; off by default.
 - App launching for supported installed apps, Android Settings, web search, battery, and media-volume commands.
 - Relative reminders using Android AlarmManager and notifications.
