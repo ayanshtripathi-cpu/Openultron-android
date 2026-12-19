@@ -39,6 +39,25 @@ object UltronAndroidTools {
         UltronTasks.handle(context, trimmed)?.let { return it }
         return try {
             when {
+                lower.startsWith("share text ") || lower.startsWith("share with apps ") || lower.startsWith("send to apps ") -> {
+                    val payload = when {
+                        lower.startsWith("share text ") -> trimmed.substringAfter("share text ").trim()
+                        lower.startsWith("share with apps ") -> trimmed.substringAfter("share with apps ").trim()
+                        else -> trimmed.substringAfter("send to apps ").trim()
+                    }
+                    if (payload.isBlank()) {
+                        "Tell me what text you want to share. Example: share text My project brief."
+                    } else {
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, payload)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "Share with an app")
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        "The Android share panel is open. Choose an app and review the content before sharing; ULTRON has not sent it."
+                    }
+                }
                 lower.startsWith("draft email") || lower.startsWith("compose email") -> {
                     val recipient = Regex("(?i)\\bto\\s+([A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,})")
                         .find(trimmed)?.groupValues?.get(1).orEmpty()
