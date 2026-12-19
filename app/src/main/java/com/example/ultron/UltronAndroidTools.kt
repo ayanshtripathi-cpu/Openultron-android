@@ -39,6 +39,9 @@ object UltronAndroidTools {
         UltronTasks.handle(context, trimmed)?.let { return it }
         return try {
             when {
+                lower == "show integrations" || lower == "list integrations" || lower == "what apps can you open" -> {
+                    "App launch shortcuts: YouTube, Gmail, Maps, Chrome, Calendar, Photos, Play Store, Canva, Figma, Drive, Docs, Sheets, Slides, Notion, Trello, Slack, Teams, WhatsApp, Telegram, Instagram, Facebook, Messenger, Discord, Spotify, Zoom, Meet, Keep, OneNote, Word, Excel, PowerPoint, GitHub, Dropbox, OneDrive, Acrobat, Pinterest, Reddit, LinkedIn, Twitter, Classroom, Duolingo, Khan Academy, Coursera, Files, and CapCut.\nText handoff: say 'share text ...' to open Android's share panel. These are app launch/share integrations, not full account connections."
+                }
                 lower.startsWith("share text ") || lower.startsWith("share with apps ") || lower.startsWith("send to apps ") -> {
                     val payload = when {
                         lower.startsWith("share text ") -> trimmed.substringAfter("share text ").trim()
