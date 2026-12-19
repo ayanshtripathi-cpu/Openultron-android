@@ -11,6 +11,16 @@
         <package android:name="com.google.android.calendar" />
         <package android:name="com.google.android.apps.photos" />
         <package android:name="com.android.vending" />
+        <package android:name="com.canva.editor" />
+        <package android:name="com.figma.mirror" />
+        <package android:name="com.google.android.apps.docs" />
+        <package android:name="com.google.android.apps.docs.editors.docs" />
+        <package android:name="com.google.android.apps.docs.editors.sheets" />
+        <package android:name="com.google.android.apps.docs.editors.slides" />
+        <package android:name="com.notion.id" />
+        <package android:name="com.trello" />
+        <package android:name="com.Slack" />
+        <package android:name="com.microsoft.teams" />
     </queries>
     <application
         android:allowBackup="true"
