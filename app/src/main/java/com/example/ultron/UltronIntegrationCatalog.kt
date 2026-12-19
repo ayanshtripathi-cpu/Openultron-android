@@ -1,7 +1,9 @@
 package com.example.ultron
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 
 /**
  * Installed-app handoff catalogue. This launches apps only; it does not imply
@@ -85,6 +87,23 @@ internal object UltronIntegrationCatalog {
             }
             context.startActivity(Intent.createChooser(send, "Share with an app")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun shareDocument(context: Context, uri: Uri, title: String): Boolean {
+        return try {
+            val mimeType = context.contentResolver.getType(uri) ?: "*/*"
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newUri(context.contentResolver, title, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(Intent.createChooser(send, "Share $title")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
             true
         } catch (_: Exception) {
             false
