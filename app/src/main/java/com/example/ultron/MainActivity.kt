@@ -57,8 +57,15 @@ class MainActivity : ComponentActivity() {
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) tts?.language = Locale("en", "IN")
         }
-        setContent { UltronScreen(initialPrompt = (intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)
-            ?: intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT))?.toString(), onSpeak = { reply ->
+        val sharedImage = if (intent?.action == Intent.ACTION_SEND) {
+            @Suppress("DEPRECATION")
+            intent?.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        } else null
+        setContent { UltronScreen(
+            initialPrompt = (intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)
+                ?: intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT))?.toString(),
+            initialImageUri = sharedImage,
+            onSpeak = { reply ->
             val selected = getSharedPreferences("ultron_chat", MODE_PRIVATE).getString("voice_language", "en-IN") ?: "en-IN"
             val locale = when (selected) {
                 "hi-IN" -> Locale("hi", "IN")
@@ -78,7 +85,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onStopSpeak: () -> Unit) {
+private fun UltronScreen(initialPrompt: String?, initialImageUri: Uri?, onSpeak: (String) -> Unit, onStopSpeak: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ultron_chat", Context.MODE_PRIVATE) }
     val messages = remember {
@@ -104,6 +111,38 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
     var localDownloadMessage by remember { mutableStateOf("") }
     var pendingCallNumber by remember { mutableStateOf<String?>(null) }
     var showCallReview by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialImageUri) {
+        val imageUri = initialImageUri ?: return@LaunchedEffect
+        status = "READING SHARED IMAGE LOCALLY…"
+        try {
+            val input = com.google.mlkit.vision.common.InputImage.fromFilePath(context, imageUri)
+            val recognizer = com.google.mlkit.vision.text.TextRecognition.getClient(
+                com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS
+            )
+            recognizer.process(input)
+                .addOnSuccessListener { result ->
+                    val extracted = result.text.take(10000)
+                    if (extracted.isBlank()) {
+                        messages.add("ULTRON: No readable text was detected in that image.")
+                        status = "IMAGE RECEIVED · NO TEXT DETECTED"
+                    } else {
+                        draft = "Read and explain this shared screenshot or image:\n" + extracted
+                        messages.add("ULTRON: Image text extracted locally. Review the draft, then press Send if you want me to explain it.")
+                        status = "IMAGE OCR READY · LOCAL ONLY · REVIEW AND SEND"
+                    }
+                    recognizer.close()
+                }
+                .addOnFailureListener {
+                    messages.add("ULTRON: Image reading failed. Try sharing a clearer screenshot.")
+                    status = "IMAGE OCR FAILED"
+                    recognizer.close()
+                }
+        } catch (_: Exception) {
+            messages.add("ULTRON: I could not open the shared image.")
+            status = "IMAGE OPEN FAILED"
+        }
+    }
 
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
@@ -664,6 +703,30 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                         ) {
                             Text("VERIFY / REPAIR LOCAL MODEL")
                         }
+                        OutlinedButton(
+                            onClick = {
+                                if (!localModelInstalled) {
+                                    localDownloadMessage = "Download and verify the 614 MB model first."
+                                } else {
+                                    localDownloadMessage = "Running a local inference check…"
+                                    Thread {
+                                        val outcome = try {
+                                            UltronLocalAi.ask(context, "Reply with exactly: LOCAL MODEL READY")
+                                        } catch (error: Exception) {
+                                            "Local inference failed: " + (error.message ?: "unknown error")
+                                        }
+                                        Handler(Looper.getMainLooper()).post {
+                                            localDownloadMessage = outcome.take(500)
+                                            status = if (outcome.contains("LOCAL MODEL READY", ignoreCase = true))
+                                                "LOCAL MODEL INFERENCE TEST PASSED"
+                                            else "LOCAL MODEL TEST NEEDS ATTENTION"
+                                        }
+                                    }.start()
+                                }
+                            },
+                            enabled = localDownloadProgress == null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("TEST LOCAL MODEL NOW") }
                         localDownloadProgress?.let { percent ->
                             LinearProgressIndicator(progress = percent / 100f, modifier = Modifier.fillMaxWidth())
                             Text("Downloading local model · $percent%", fontSize = 11.sp, color = Color.LightGray)
