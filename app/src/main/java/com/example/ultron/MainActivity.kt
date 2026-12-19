@@ -447,7 +447,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
             AlertDialog(
                 onDismissRequest = { showLocalDownloadConfirm = false },
                 title = { Text("DOWNLOAD ULTRON LOCAL AI?") },
-                text = { Text("This downloads the Qwen3-0.6B model (about 614 MB) into private app storage. Use Wi-Fi if possible and ensure enough free storage. The model may use substantial RAM; speed and compatibility depend on your phone. After download, text AI can work without an API key or internet.") },
+                text = { Text("ULTRON checks the existing Qwen3-0.6B model and verifies its integrity. If it is missing or damaged, it downloads a fresh copy (about 614 MB) into private app storage. Use Wi-Fi and ensure enough free storage. Speed and compatibility depend on your phone.") },
                 confirmButton = {
                     TextButton(onClick = {
                         showLocalDownloadConfirm = false
@@ -543,6 +543,13 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                         Text("Qwen3-0.6B is an optional local model. It is about 614 MB and can answer offline after download.", fontSize = 11.sp, color = Color.LightGray)
                         Button(onClick = { if (localModelInstalled) status = "LOCAL MODEL INSTALLED · SEND A MESSAGE TO USE IT" else showLocalDownloadConfirm = true }, enabled = localDownloadProgress == null, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7A2020))) {
                             Text(if (localModelInstalled) "LOCAL MODEL INSTALLED" else "DOWNLOAD LOCAL MODEL · 614 MB")
+                        }
+                        OutlinedButton(
+                            onClick = { showLocalDownloadConfirm = true },
+                            enabled = localDownloadProgress == null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("VERIFY / REPAIR LOCAL MODEL")
                         }
                         localDownloadProgress?.let { percent ->
                             LinearProgressIndicator(progress = percent / 100f, modifier = Modifier.fillMaxWidth())
