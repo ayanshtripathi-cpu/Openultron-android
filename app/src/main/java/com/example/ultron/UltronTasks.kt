@@ -3,8 +3,6 @@ package com.example.ultron
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 internal sealed class TaskCommand {
@@ -32,9 +30,11 @@ internal object TaskCommandParser {
             else -> {
                 val complete = Regex("(?i)^(?:complete|finish|done with) task\\s+#?(\\d+)$").matchEntire(value)
                 val delete = Regex("(?i)^(?:delete|remove) task\\s+#?(\\d+)$").matchEntire(value)
+                val edit = Regex("(?i)^(?:edit|update|rename) task\\s+#?(\\d+)\\s+to\\s+(.+)$").matchEntire(value)
                 when {
                     complete != null -> complete.groupValues[1].toIntOrNull()?.let { TaskCommand.Complete(it) }
                     delete != null -> delete.groupValues[1].toIntOrNull()?.let { TaskCommand.Delete(it) }
+                    edit != null -> edit.groupValues[1].toIntOrNull()?.let { TaskCommand.Edit(it, edit.groupValues[2].trim().take(180)) }
                     else -> null
                 }
             }
