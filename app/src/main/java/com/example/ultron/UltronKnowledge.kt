@@ -68,6 +68,34 @@ object UltronKnowledge {
         return output.toString().trim()
     }
 
+    fun listTitles(context: Context): List<String> {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val docs = try { JSONArray(prefs.getString(KEY_DOCS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        return (0 until docs.length()).mapNotNull { index ->
+            docs.optJSONObject(index)?.optString("title")?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    @Synchronized
+    fun removeDocument(context: Context, title: String): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val old = try { JSONArray(prefs.getString(KEY_DOCS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val saved = JSONArray()
+        var removed = false
+        for (index in 0 until old.length()) {
+            val doc = old.optJSONObject(index) ?: continue
+            if (!removed && doc.optString("title").equals(title, ignoreCase = true)) removed = true
+            else saved.put(doc)
+        }
+        return removed && prefs.edit().putString(KEY_DOCS, saved.toString()).commit()
+    }
+
+    @Synchronized
+    fun clearDocuments(context: Context): Boolean {
+        return context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(KEY_DOCS).commit()
+    }
+
     fun documentCount(context: Context): Int {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return try { JSONArray(prefs.getString(KEY_DOCS, "[]") ?: "[]").length() } catch (_: Exception) { 0 }
