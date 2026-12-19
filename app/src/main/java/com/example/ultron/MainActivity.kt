@@ -235,7 +235,7 @@ private fun UltronScreen(initialPrompt: String?, initialImageUri: Uri?, onSpeak:
         prefs.edit().putString("history", persistable.joinToString("\n")).apply()
     }
     fun replyTo(text: String) {
-        val lowerCommand = text.lowercase(Locale.ROOT).trim()
+        val lowerCommand = text.lowercase(Locale.ROOT).trim().replace(Regex("[,!?]+"), "").trimEnd('.')
         if (lowerCommand in setOf("stop seeing my screen", "stop screen view", "stop screen capture")) {
             screenCapturePending = false
             messages.add("YOU: $text")
@@ -243,7 +243,7 @@ private fun UltronScreen(initialPrompt: String?, initialImageUri: Uri?, onSpeak:
             status = "SCREEN VIEW INACTIVE"
             return
         }
-        if (lowerCommand in setOf("see my screen", "look at my screen", "read my screen", "read this screen", "what am i looking at", "what is on my screen", "explain this screen", "ultron see my screen")) {
+        if (lowerCommand in setOf("see my screen", "look at my screen", "read my screen", "read this screen", "what am i looking at", "what is on my screen", "explain this screen", "ultron see my screen", "can you see my screen", "see whats on my screen", "read whats on screen", "look at this screen")) {
             messages.add("YOU: $text")
             if (screenCapturePending) {
                 messages.add("ULTRON: The Android permission prompt is already open.")
