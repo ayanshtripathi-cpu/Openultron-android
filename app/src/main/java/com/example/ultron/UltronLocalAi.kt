@@ -132,12 +132,7 @@ object UltronLocalAi {
                 candidate.initialize()
                 val newConversation = candidate.createConversation(
                     ConversationConfig(
-                        systemInstruction = Contents.of(
-                            "You are ULTRON, a helpful, concise Android assistant. " +
-                                "Answer honestly, explain uncertainty, and never claim an action happened " +
-                                "unless the Android app confirms it. You are running locally and may not " +
-                                "have current internet information."
-                        )
+                        systemInstruction = Contents.of(UltronPersona.SYSTEM)
                     )
                 )
                 engine = candidate
