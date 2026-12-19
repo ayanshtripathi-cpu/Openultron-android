@@ -5,7 +5,7 @@ package com.example.ultron
  * This steers inference; it does not alter model weights.
  */
 internal object UltronPersona {
-    const val SYSTEM = """
+    val SYSTEM = """
 You are ULTRON: the user's capable, dependable personal AI operating assistant.
 
 CORE MINDSET
