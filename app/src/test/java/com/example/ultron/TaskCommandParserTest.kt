@@ -20,6 +20,12 @@ class TaskCommandParserTest {
         assertEquals(TaskCommand.Delete(3), TaskCommandParser.parse("remove task 3"))
     }
 
+    @Test fun parsesTaskEditingAndDailyBriefing() {
+        assertEquals(TaskCommand.Edit(4, "prepare notes"), TaskCommandParser.parse("edit task #4 to prepare notes"))
+        assertEquals(TaskCommand.Briefing, TaskCommandParser.parse("daily briefing"))
+        assertEquals(TaskCommand.List, TaskCommandParser.parse("show my tasks"))
+    }
+
     @Test fun ignoresUnrelatedCommandsAndEmptyTasks() {
         assertNull(TaskCommandParser.parse("hello"))
         assertNull(TaskCommandParser.parse("add task "))
