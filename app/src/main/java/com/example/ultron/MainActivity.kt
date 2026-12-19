@@ -210,6 +210,16 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                     "calendar" in appName -> "com.google.android.calendar"
                     "photos" in appName -> "com.google.android.apps.photos"
                     "play store" in appName -> "com.android.vending"
+                    "canva" in appName -> "com.canva.editor"
+                    "figma" in appName -> "com.figma.mirror"
+                    "google drive" in appName || appName == "drive" -> "com.google.android.apps.docs"
+                    "google docs" in appName || appName == "docs" -> "com.google.android.apps.docs.editors.docs"
+                    "google sheets" in appName || appName == "sheets" -> "com.google.android.apps.docs.editors.sheets"
+                    "google slides" in appName || appName == "slides" -> "com.google.android.apps.docs.editors.slides"
+                    "notion" in appName -> "com.notion.id"
+                    "trello" in appName -> "com.trello"
+                    "slack" in appName -> "com.Slack"
+                    "teams" in appName || "microsoft teams" in appName -> "com.microsoft.teams"
                     else -> null
                 }
                 when {
@@ -224,7 +234,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                             "Opening $appName."
                         } else "I couldn't find $appName on this phone."
                     }
-                    else -> "I don't have an app shortcut for $appName yet. Try YouTube, Gmail, Maps, Chrome, Calendar, Photos, Play Store, or Settings."
+                    else -> "I don't have an app shortcut for $appName yet. Try YouTube, Gmail, Maps, Chrome, Calendar, Photos, Play Store, Canva, Figma, Drive, Docs, Sheets, Slides, Notion, Trello, Slack, Teams, or Settings."
                 }
             }
             "volume up" in lower || "increase volume" in lower -> {
