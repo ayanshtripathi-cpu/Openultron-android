@@ -220,6 +220,34 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                     "trello" in appName -> "com.trello"
                     "slack" in appName -> "com.Slack"
                     "teams" in appName || "microsoft teams" in appName -> "com.microsoft.teams"
+                    "whatsapp" in appName -> "com.whatsapp"
+                    "telegram" in appName -> "org.telegram.messenger"
+                    "instagram" in appName -> "com.instagram.android"
+                    "facebook" in appName -> "com.facebook.katana"
+                    "messenger" in appName -> "com.facebook.orca"
+                    "discord" in appName -> "com.discord"
+                    "spotify" in appName -> "com.spotify.music"
+                    "zoom" in appName -> "us.zoom.videomeetings"
+                    "google meet" in appName || appName == "meet" -> "com.google.android.apps.meetings"
+                    "keep" in appName || "google keep" in appName -> "com.google.android.keep"
+                    "onenote" in appName || "one note" in appName -> "com.microsoft.office.onenote"
+                    "word" in appName -> "com.microsoft.office.word"
+                    "excel" in appName -> "com.microsoft.office.excel"
+                    "powerpoint" in appName || "power point" in appName -> "com.microsoft.office.powerpoint"
+                    "github" in appName -> "com.github.android"
+                    "dropbox" in appName -> "com.dropbox.android"
+                    "onedrive" in appName || "one drive" in appName -> "com.microsoft.skydrive"
+                    "acrobat" in appName || "adobe reader" in appName -> "com.adobe.reader"
+                    "pinterest" in appName -> "com.pinterest"
+                    "reddit" in appName -> "com.reddit.frontpage"
+                    "linkedin" in appName -> "com.linkedin.android"
+                    "x app" == appName || appName == "twitter" -> "com.twitter.android"
+                    "classroom" in appName -> "com.google.android.apps.classroom"
+                    "duolingo" in appName -> "com.duolingo"
+                    "khan academy" in appName -> "org.khanacademy.android"
+                    "coursera" in appName -> "org.coursera.android"
+                    "files" in appName -> "com.google.android.apps.nbu.files"
+                    "capcut" in appName -> "com.lemon.lvoverseas"
                     else -> null
                 }
                 when {
@@ -234,7 +262,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                             "Opening $appName."
                         } else "I couldn't find $appName on this phone."
                     }
-                    else -> "I don't have an app shortcut for $appName yet. Try YouTube, Gmail, Maps, Chrome, Calendar, Photos, Play Store, Canva, Figma, Drive, Docs, Sheets, Slides, Notion, Trello, Slack, Teams, or Settings."
+                    else -> "I don't have an app shortcut for $appName yet. Try YouTube, Gmail, Maps, Chrome, Calendar, Photos, Play Store, Canva, Figma, Drive, Docs, Sheets, Slides, Notion, Trello, Slack, Teams, WhatsApp, Telegram, Instagram, Facebook, Messenger, Discord, Spotify, Zoom, Meet, Keep, OneNote, Word, Excel, PowerPoint, GitHub, Dropbox, OneDrive, Acrobat, Pinterest, Reddit, LinkedIn, Twitter, Classroom, Duolingo, Khan Academy, Coursera, Files, or Settings."
                 }
             }
             "volume up" in lower || "increase volume" in lower -> {
