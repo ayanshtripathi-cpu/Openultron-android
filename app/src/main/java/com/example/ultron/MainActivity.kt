@@ -88,7 +88,9 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
     var listening by remember { mutableStateOf(false) }
     var speechCancelRequested by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (initialPrompt.isNullOrBlank()) "READY" else "SHARED TEXT READY — REVIEW AND SEND") }
-    var showSettings by remember { mutableStateOf(false) }\n    var showOfflineDataManager by remember { mutableStateOf(false) }\n    val offlineMemoryItems = remember { mutableStateListOf<String>() }\n    val offlineKnowledgeItems = remember { mutableStateListOf<String>() }
+    var showSettings by remember { mutableStateOf(false) }\n    var showOfflineDataManager by remember { mutableStateOf(false) }
+    val offlineMemoryItems = remember { mutableStateListOf<String>() }
+    val offlineKnowledgeItems = remember { mutableStateListOf<String>() }
     var showLocalDownloadConfirm by remember { mutableStateOf(false) }
     var localDownloadProgress by remember { mutableStateOf<Int?>(null) }
     var localModelInstalled by remember { mutableStateOf(UltronLocalAi.isModelDownloaded(context)) }
