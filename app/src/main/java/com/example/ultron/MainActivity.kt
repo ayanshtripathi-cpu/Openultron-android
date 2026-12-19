@@ -93,6 +93,8 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
     var showSettings by remember { mutableStateOf(false) }
     var showIntegrations by remember { mutableStateOf(false) }
     var integrationShareText by remember { mutableStateOf("") }
+    var lastPickedDocumentUri by remember { mutableStateOf<Uri?>(null) }
+    var lastPickedDocumentName by remember { mutableStateOf("") }
     var showOfflineDataManager by remember { mutableStateOf(false) }
     val offlineMemoryItems = remember { mutableStateListOf<String>() }
     val offlineKnowledgeItems = remember { mutableStateListOf<String>() }
@@ -124,6 +126,8 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
 
     val textFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            lastPickedDocumentUri = uri
+            lastPickedDocumentName = uri.lastPathSegment?.substringAfterLast('/')?.take(100) ?: "Selected document"
             try {
                 val preview = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
                     val buffer = CharArray(12000)
@@ -594,6 +598,18 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                                 }
                                 Divider(color = Color(0xFF333333))
                             }
+                        }
+                        if (lastPickedDocumentUri != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    val shared = UltronIntegrationCatalog.shareDocument(
+                                        context, lastPickedDocumentUri!!, lastPickedDocumentName
+                                    )
+                                    status = if (shared) "DOCUMENT SHARE PANEL OPEN · REVIEW BEFORE SENDING" else "DOCUMENT SHARE FAILED"
+                                    if (shared) showIntegrations = false
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("SHARE LAST SELECTED FILE · ${lastPickedDocumentName.take(24)}") }
                         }
                         OutlinedTextField(
                             value = integrationShareText,
