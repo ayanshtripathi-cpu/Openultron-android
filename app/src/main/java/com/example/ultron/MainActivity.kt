@@ -88,7 +88,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
     var listening by remember { mutableStateOf(false) }
     var speechCancelRequested by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (initialPrompt.isNullOrBlank()) "READY" else "SHARED TEXT READY — REVIEW AND SEND") }
-    var showSettings by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }\n    var showOfflineDataManager by remember { mutableStateOf(false) }\n    val offlineMemoryItems = remember { mutableStateListOf<String>() }\n    val offlineKnowledgeItems = remember { mutableStateListOf<String>() }
     var showLocalDownloadConfirm by remember { mutableStateOf(false) }
     var localDownloadProgress by remember { mutableStateOf<Int?>(null) }
     var localModelInstalled by remember { mutableStateOf(UltronLocalAi.isModelDownloaded(context)) }
@@ -464,7 +464,62 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                 dismissButton = { TextButton(onClick = { showLocalDownloadConfirm = false }) { Text("NOT NOW") } }
             )
         }
-        if (showSettings) {
+
+        if (showOfflineDataManager) {
+            AlertDialog(
+                onDismissRequest = { showOfflineDataManager = false },
+                title = { Text("OFFLINE DATA MANAGER") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Saved memories · ${offlineMemoryItems.size}", color = Color(0xFFFF9999), fontWeight = FontWeight.Bold)
+                        if (offlineMemoryItems.isEmpty()) Text("No saved memories.")
+                        offlineMemoryItems.take(12).forEach { item ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(item, modifier = Modifier.weight(1f), fontSize = 11.sp, color = Color.White)
+                                TextButton(onClick = {
+                                    val updated = prefs.getStringSet("memories", emptySet())?.toMutableSet() ?: mutableSetOf()
+                                    updated.remove(item)
+                                    prefs.edit().putStringSet("memories", updated).apply()
+                                    offlineMemoryItems.remove(item)
+                                    status = "MEMORY DELETED · LOCAL ONLY"
+                                }) { Text("DELETE", color = Color(0xFFFF9999)) }
+                            }
+                        }
+                        if (offlineMemoryItems.isNotEmpty()) {
+                            TextButton(onClick = {
+                                prefs.edit().remove("memories").apply()
+                                offlineMemoryItems.clear()
+                                status = "ALL SAVED MEMORIES CLEARED"
+                            }) { Text("CLEAR ALL MEMORIES") }
+                        }
+                        Divider()
+                        Text("Offline knowledge files · ${offlineKnowledgeItems.size}", color = Color(0xFFFF9999), fontWeight = FontWeight.Bold)
+                        if (offlineKnowledgeItems.isEmpty()) Text("No text files saved.")
+                        offlineKnowledgeItems.forEach { title ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(title, modifier = Modifier.weight(1f), fontSize = 11.sp, color = Color.White)
+                                TextButton(onClick = {
+                                    if (UltronKnowledge.removeDocument(context, title)) {
+                                        offlineKnowledgeItems.remove(title)
+                                        status = "OFFLINE FILE REMOVED"
+                                    }
+                                }) { Text("DELETE", color = Color(0xFFFF9999)) }
+                            }
+                        }
+                        if (offlineKnowledgeItems.isNotEmpty()) {
+                            TextButton(onClick = {
+                                UltronKnowledge.clearDocuments(context)
+                                offlineKnowledgeItems.clear()
+                                status = "OFFLINE KNOWLEDGE CLEARED"
+                            }) { Text("CLEAR ALL OFFLINE FILES") }
+                        }
+                        Text("All data shown here stays in ULTRON's private app storage.", fontSize = 10.sp, color = Color.LightGray)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showOfflineDataManager = false }) { Text("DONE") } }
+            )
+        }
+\n        if (showSettings) {
             var selectedProvider by remember { mutableStateOf(AiProvider.OPENAI) }
             var providerMenu by remember { mutableStateOf(false) }
             var endpointDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.endpoint ?: AiProvider.OPENAI.endpoint) }
@@ -546,7 +601,18 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                             }
                         }
                         OutlinedTextField(value = keyDraft, onValueChange = { keyDraft = it }, label = { Text("Provider API key") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                        Text("Configured fallback order: " + (UltronAiGateway.configuredProviders(context).joinToString(" → ") { it.label }.ifBlank { "none yet" }), fontSize = 11.sp, color = Color.LightGray)
+
+                        OutlinedButton(onClick = {
+                            offlineMemoryItems.clear()
+                            offlineMemoryItems.addAll((prefs.getStringSet("memories", emptySet()) ?: emptySet()).sorted())
+                            offlineKnowledgeItems.clear()
+                            offlineKnowledgeItems.addAll(UltronKnowledge.listTitles(context))
+                            showSettings = false
+                            showOfflineDataManager = true
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("MANAGE OFFLINE MEMORIES & FILES")
+                        }
+                        Text("Configured fallback order: " (UltronAiGateway.configuredProviders(context).joinToString(" → ") { it.label }.ifBlank { "none yet" }), fontSize = 11.sp, color = Color.LightGray)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Include relevant saved memories", fontSize = 12.sp, color = Color.White)
