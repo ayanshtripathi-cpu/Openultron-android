@@ -88,7 +88,8 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
     var listening by remember { mutableStateOf(false) }
     var speechCancelRequested by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (initialPrompt.isNullOrBlank()) "READY" else "SHARED TEXT READY — REVIEW AND SEND") }
-    var showSettings by remember { mutableStateOf(false) }\n    var showOfflineDataManager by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showOfflineDataManager by remember { mutableStateOf(false) }
     val offlineMemoryItems = remember { mutableStateListOf<String>() }
     val offlineKnowledgeItems = remember { mutableStateListOf<String>() }
     var showLocalDownloadConfirm by remember { mutableStateOf(false) }
@@ -521,7 +522,8 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                 confirmButton = { TextButton(onClick = { showOfflineDataManager = false }) { Text("DONE") } }
             )
         }
-\n        if (showSettings) {
+
+        if (showSettings) {
             var selectedProvider by remember { mutableStateOf(AiProvider.OPENAI) }
             var providerMenu by remember { mutableStateOf(false) }
             var endpointDraft by remember { mutableStateOf(UltronAiGateway.getProfile(context, AiProvider.OPENAI)?.endpoint ?: AiProvider.OPENAI.endpoint) }
@@ -614,7 +616,7 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                         }, modifier = Modifier.fillMaxWidth()) {
                             Text("MANAGE OFFLINE MEMORIES & FILES")
                         }
-                        Text("Configured fallback order: " (UltronAiGateway.configuredProviders(context).joinToString(" → ") { it.label }.ifBlank { "none yet" }), fontSize = 11.sp, color = Color.LightGray)
+                        Text("Configured fallback order: " + (UltronAiGateway.configuredProviders(context).joinToString(" → ") { it.label }.ifBlank { "none yet" }), fontSize = 11.sp, color = Color.LightGray)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Include relevant saved memories", fontSize = 12.sp, color = Color.White)
