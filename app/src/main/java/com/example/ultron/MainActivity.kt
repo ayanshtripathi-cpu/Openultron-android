@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.media.projection.MediaProjectionManager
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
@@ -111,6 +113,44 @@ private fun UltronScreen(initialPrompt: String?, initialImageUri: Uri?, onSpeak:
     var localDownloadMessage by remember { mutableStateOf("") }
     var pendingCallNumber by remember { mutableStateOf<String?>(null) }
     var showCallReview by remember { mutableStateOf(false) }
+    var screenCapturePending by remember { mutableStateOf(false) }
+
+    val screenCaptureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        screenCapturePending = false
+        if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
+            val serviceIntent = Intent(context, UltronScreenCaptureService::class.java).apply {
+                action = UltronScreenCaptureService.ACTION_CAPTURE
+                putExtra(UltronScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(UltronScreenCaptureService.EXTRA_RESULT_DATA, result.data)
+            }
+            try {
+                ContextCompat.startForegroundService(context, serviceIntent)
+                status = "SCREEN CAPTURE APPROVED · READING ONE SNAPSHOT"
+            } catch (error: Exception) {
+                status = "SCREEN CAPTURE COULD NOT START: ${error.message ?: "unknown error"}"
+            }
+        } else {
+            status = "SCREEN CAPTURE NOT APPROVED"
+            messages.add("ULTRON: I need Android's screen-capture approval before I can read the screen.")
+        }
+    }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                val extracted = intent?.getStringExtra(UltronScreenCaptureService.EXTRA_TEXT).orEmpty()
+                if (extracted.isBlank()) return
+                messages.add("ULTRON: Screen snapshot received. Review the extracted text below, then press Send if you want an AI explanation.")
+                draft = "Explain what is shown on my screen. Here is the text ULTRON could read:\\n" + extracted
+                status = "SCREEN READ LOCALLY · REVIEW AND SEND"
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, android.content.IntentFilter(UltronScreenCaptureService.ACTION_RESULT),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { context.unregisterReceiver(receiver) }
+    }
 
     LaunchedEffect(initialImageUri) {
         val imageUri = initialImageUri ?: return@LaunchedEffect
@@ -195,6 +235,27 @@ private fun UltronScreen(initialPrompt: String?, initialImageUri: Uri?, onSpeak:
         prefs.edit().putString("history", persistable.joinToString("\n")).apply()
     }
     fun replyTo(text: String) {
+        val lowerCommand = text.lowercase(Locale.ROOT).trim()
+        if (lowerCommand in setOf("stop seeing my screen", "stop screen view", "stop screen capture")) {
+            screenCapturePending = false
+            messages.add("YOU: $text")
+            messages.add("ULTRON: Screen reading is one snapshot at a time. There is no ongoing screen capture to stop.")
+            status = "SCREEN VIEW INACTIVE"
+            return
+        }
+        if (lowerCommand in setOf("see my screen", "look at my screen", "read my screen", "read this screen", "what am i looking at", "what is on my screen", "explain this screen", "ultron see my screen")) {
+            messages.add("YOU: $text")
+            if (screenCapturePending) {
+                messages.add("ULTRON: The Android permission prompt is already open.")
+                return
+            }
+            val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            screenCapturePending = true
+            status = "WAITING FOR ANDROID SCREEN-CAPTURE APPROVAL"
+            messages.add("ULTRON: Approve Android's screen-sharing prompt. I'll read one snapshot, then stop.")
+            screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
+            return
+        }
         val callMatch = Regex("(?i)^(?:call|dial)\\s+(.+)$").matchEntire(text.trim())
         if (callMatch != null) {
             val target = callMatch.groupValues[1].trim()
