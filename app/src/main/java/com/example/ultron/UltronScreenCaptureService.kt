@@ -29,6 +29,7 @@ class UltronScreenCaptureService : Service() {
     private var reader: ImageReader? = null
     private var worker: HandlerThread? = null
     private var completed = false
+    @Volatile private var captureArmed = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -75,7 +76,7 @@ class UltronScreenCaptureService : Service() {
         val handler = Handler(worker!!.looper)
         reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         reader!!.setOnImageAvailableListener({ source ->
-            if (completed) return@setOnImageAvailableListener
+            if (completed || !captureArmed) return@setOnImageAvailableListener
             val image = try { source.acquireLatestImage() } catch (_: Exception) { null } ?: return@setOnImageAvailableListener
             try {
                 val plane = image.planes[0]
@@ -105,16 +106,11 @@ class UltronScreenCaptureService : Service() {
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             reader!!.surface, null, handler
         )
-        handler.postDelayed({
-            if (!completed && reader != null) {
-                try {
-                    virtualDisplay?.resize(width, height, metrics.densityDpi)
-                } catch (_: Exception) {}
-            }
-        }, 300)
+        // Give the user a short moment to switch to the app they want read.
+        handler.postDelayed({ captureArmed = true }, 2500)
         handler.postDelayed({
             if (!completed) finish("I couldn't capture the screen. Please try again.")
-        }, 7000)
+        }, 10000)
     }
 
     private fun readText(bitmap: Bitmap) {
