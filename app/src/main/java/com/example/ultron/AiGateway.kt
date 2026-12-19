@@ -313,9 +313,7 @@ object UltronAiGateway {
                 Protocol.OPENAI_COMPATIBLE -> {
                     openAiMessages.put(JSONObject().put("role", "system").put(
                         "content",
-                        "You are ULTRON, a helpful Android voice assistant. Be concise, clear, and honest. " +
-                            "You may call the provided read-only tools for device time, date, and battery. " +
-                            "Never claim an action succeeded unless Android confirms it."
+                        UltronPersona.SYSTEM + "\nYou may call the provided read-only tools for device time, date, and battery."
                     ))
                     history.takeLast(8).forEach { line ->
                         val isUser = line.startsWith("YOU: ")
@@ -336,7 +334,7 @@ object UltronAiGateway {
                     }
                     contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt))))
                     body = JSONObject().put("systemInstruction", JSONObject().put("parts",
-                        JSONArray().put(JSONObject().put("text", "You are ULTRON, a concise and honest Android voice assistant."))))
+                        JSONArray().put(JSONObject().put("text", UltronPersona.SYSTEM))))
                         .put("contents", contents)
                 }
                 Protocol.ANTHROPIC -> {
@@ -348,7 +346,7 @@ object UltronAiGateway {
                     }
                     msgs.put(JSONObject().put("role", "user").put("content", prompt))
                     body = JSONObject().put("model", profile.model).put("max_tokens", 1200)
-                        .put("system", "You are ULTRON, a concise and honest Android voice assistant.")
+                        .put("system", UltronPersona.SYSTEM)
                         .put("messages", msgs)
                 }
             }
