@@ -8,9 +8,14 @@ Use commands such as `open Canva`, `open Figma`, `open WhatsApp`, `open Telegram
 
 Availability depends on the app being installed and its package ID being supported by the current build. ULTRON reports when it cannot find an app.
 
+## Integrations manager
+
+Open **APPS** in ULTRON to see a categorized app catalogue, check which apps are installed, and launch them. The catalogue covers design, documents, productivity, development, communication, social, media, files, learning, and utilities.
+
 ## User-approved sharing
 
-- Type `share text <your text>` to open Android's Sharesheet.
+- Type `share text <your text>` or use the APPS panel's text field to open Android's Sharesheet.
+- Select a text file with `read file`; the APPS panel can then share the selected file through Android's Sharesheet.
 - Choose the destination app and review the content before sending.
 - Share plain text from another app to ULTRON, or select text and use Android's Process Text action where the source app exposes it.
 - ULTRON does not silently send messages or upload content.
