@@ -24,6 +24,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -90,6 +91,8 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
     var speechCancelRequested by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (initialPrompt.isNullOrBlank()) "READY" else "SHARED TEXT READY — REVIEW AND SEND") }
     var showSettings by remember { mutableStateOf(false) }
+    var showIntegrations by remember { mutableStateOf(false) }
+    var integrationShareText by remember { mutableStateOf("") }
     var showOfflineDataManager by remember { mutableStateOf(false) }
     val offlineMemoryItems = remember { mutableStateListOf<String>() }
     val offlineKnowledgeItems = remember { mutableStateListOf<String>() }
@@ -562,6 +565,61 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
             )
         }
 
+        if (showIntegrations) {
+            AlertDialog(
+                onDismissRequest = { showIntegrations = false },
+                title = { Text("ULTRON · INTEGRATIONS") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Open an installed app or pass text through Android's share panel. These are app handoffs, not account/API connections.", fontSize = 11.sp, color = Color.LightGray)
+                        LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                            items(UltronIntegrationCatalog.apps) { app ->
+                                val installed = UltronIntegrationCatalog.isInstalled(context, app)
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .clickable(enabled = installed) {
+                                            val opened = UltronIntegrationCatalog.launch(context, app)
+                                            status = if (opened) "OPENED ${app.name.uppercase(Locale.ROOT)}" else "COULD NOT OPEN ${app.name.uppercase(Locale.ROOT)}"
+                                            if (opened) showIntegrations = false
+                                        }
+                                        .padding(vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(app.name, color = Color.White, fontSize = 13.sp)
+                                        Text(app.category, color = Color.LightGray, fontSize = 10.sp)
+                                    }
+                                    Text(if (installed) "OPEN" else "NOT INSTALLED",
+                                        color = if (installed) Color(0xFFFF9999) else Color.Gray, fontSize = 9.sp)
+                                }
+                                Divider(color = Color(0xFF333333))
+                            }
+                        }
+                        OutlinedTextField(
+                            value = integrationShareText,
+                            onValueChange = { integrationShareText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Text to share") },
+                            placeholder = { Text("Write a brief or notes…") },
+                            minLines = 2,
+                            maxLines = 4
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val shared = UltronIntegrationCatalog.shareText(context, integrationShareText)
+                                status = if (shared) "SHARE PANEL OPEN · REVIEW BEFORE SENDING" else "SHARE PANEL COULD NOT OPEN"
+                                if (shared) showIntegrations = false
+                            },
+                            enabled = integrationShareText.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("OPEN ANDROID SHARE PANEL") }
+                        Text("ULTRON will not send anything automatically. Choose the destination and confirm there.", fontSize = 10.sp, color = Color.LightGray)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showIntegrations = false }) { Text("DONE") } }
+            )
+        }
+
         if (showSettings) {
             var selectedProvider by remember { mutableStateOf(AiProvider.OPENAI) }
             var providerMenu by remember { mutableStateOf(false) }
@@ -705,6 +763,9 @@ private fun UltronScreen(initialPrompt: String?, onSpeak: (String) -> Unit, onSt
                     Text("PERSONAL ANDROID ASSISTANT", color = Color(0xFFFF7777), fontSize = 10.sp, letterSpacing = 2.sp)
                 }
                 Row {
+                    TextButton(onClick = { showIntegrations = true }) {
+                        Text("APPS", color = Color.White, fontSize = 10.sp)
+                    }
                     TextButton(onClick = { showSettings = true }) {
                         Text("SETTINGS", color = Color.White, fontSize = 10.sp)
                     }
