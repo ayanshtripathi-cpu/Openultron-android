@@ -107,10 +107,10 @@ class UltronScreenCaptureService : Service() {
             reader!!.surface, null, handler
         )
         // Give the user a short moment to switch to the app they want read.
-        handler.postDelayed({ captureArmed = true }, 2500)
+        handler.postDelayed({ captureArmed = true }, 5000)
         handler.postDelayed({
             if (!completed) finish("I couldn't capture the screen. Please try again.")
-        }, 10000)
+        }, 20000)
     }
 
     private fun readText(bitmap: Bitmap) {
