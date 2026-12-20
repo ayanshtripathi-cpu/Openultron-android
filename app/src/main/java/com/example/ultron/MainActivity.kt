@@ -235,15 +235,32 @@ private fun UltronScreen(initialPrompt: String?, initialImageUri: Uri?, onSpeak:
         prefs.edit().putString("history", persistable.joinToString("\n")).apply()
     }
     fun replyTo(text: String) {
-        val lowerCommand = text.lowercase(Locale.ROOT).trim().replace(Regex("[,!?]+"), "").trimEnd('.')
-        if (lowerCommand in setOf("stop seeing my screen", "stop screen view", "stop screen capture")) {
+        val lowerCommand = text.lowercase(Locale.ROOT).trim()
+            .replace(Regex("[^a-z0-9 ]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        val screenCommand = lowerCommand
+            .removePrefix("hey ")
+            .removePrefix("hi ")
+            .removePrefix("okay ")
+            .removePrefix("ok ")
+            .removePrefix("please ")
+            .removePrefix("ultron ")
+            .trim()
+        if (lowerCommand in setOf("stop seeing my screen", "stop screen view", "stop screen capture") ||
+            screenCommand in setOf("stop seeing my screen", "stop screen view", "stop screen capture")) {
             screenCapturePending = false
             messages.add("YOU: $text")
             messages.add("ULTRON: Screen reading is one snapshot at a time. There is no ongoing screen capture to stop.")
             status = "SCREEN VIEW INACTIVE"
             return
         }
-        if (lowerCommand in setOf("see my screen", "look at my screen", "read my screen", "read this screen", "what am i looking at", "what is on my screen", "explain this screen", "ultron see my screen", "can you see my screen", "see whats on my screen", "read whats on screen", "look at this screen")) {
+        if (screenCommand in setOf(
+                "see my screen", "look at my screen", "read my screen", "read this screen",
+                "what am i looking at", "what is on my screen", "explain this screen",
+                "can you see my screen", "see whats on my screen", "read whats on screen",
+                "look at this screen", "read the screen", "check my screen"
+            )) {
             messages.add("YOU: $text")
             if (screenCapturePending) {
                 messages.add("ULTRON: The Android permission prompt is already open.")
@@ -252,7 +269,7 @@ private fun UltronScreen(initialPrompt: String?, initialImageUri: Uri?, onSpeak:
             val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             screenCapturePending = true
             status = "WAITING FOR ANDROID SCREEN-CAPTURE APPROVAL"
-            messages.add("ULTRON: Approve Android's screen-sharing prompt. I'll read one snapshot, then stop.")
+            messages.add("ULTRON: Approve Android's screen-sharing prompt, then switch to the app you want me to read. I'll capture one snapshot after a short pause, then stop.")
             screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
             return
         }
