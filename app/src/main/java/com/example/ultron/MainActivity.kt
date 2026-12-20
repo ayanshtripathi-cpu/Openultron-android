@@ -878,6 +878,8 @@ private fun UltronScreen(initialPrompt: String?, initialImageUri: Uri?, onSpeak:
                             Text("MANAGE OFFLINE MEMORIES & FILES")
                         }
                         Text("Configured fallback order: " + (UltronAiGateway.configuredProviders(context).joinToString(" → ") { it.label }.ifBlank { "none yet" }), fontSize = 11.sp, color = Color.LightGray)
+                        Text("Agent runtime: Simple · Orchestrator · Reason + check · Deep research · Morning digest · Scheduled monitor · Persistent workflow · Code assistant", fontSize = 10.sp, color = Color.LightGray)
+                        Text(UltronAgentRuntime.recentTraceSummary(context), fontSize = 10.sp, color = Color.LightGray)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Include relevant saved memories", fontSize = 12.sp, color = Color.White)
