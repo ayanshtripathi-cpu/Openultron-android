@@ -144,31 +144,38 @@ object UltronAiGateway {
 
     fun askWithFallback(context: Context, prompt: String, history: List<String> = emptyList()): String {
         val (task, preferred) = routeTask(prompt)
+        val agentPlan = UltronAgentRuntime.plan(prompt)
+        val routedPrompt = "[ULTRON agent: ${agentPlan.agent.label}]\\n${agentPlan.systemGuidance}\\n\\nUser request:\\n$prompt"
         val configured = configuredProviders(context)
         val failures = mutableListOf<String>()
 
-        // Prefer configured online models for stronger reasoning; keep the on-device
-        // model as the private, no-network fallback when providers are unavailable.
         if (configured.isNotEmpty()) {
             val providers = (preferred + configured).distinct().filter { it in configured }
             for (provider in providers) {
                 val profile = getProfile(context, provider) ?: continue
-                val result = ask(profile, redactSecrets(prompt),
+                val startedAt = System.currentTimeMillis()
+                val result = ask(profile, redactSecrets(routedPrompt),
                     history.map { redactSecrets(it) }, context)
+                val duration = System.currentTimeMillis() - startedAt
                 if (result.first) {
-                    return "[Auto route: $task · ${provider.label} · ${profile.model}]\\n${result.second}"
+                    UltronAgentRuntime.record(context, agentPlan.agent, provider.id, "success", duration)
+                    return "[Agent: ${agentPlan.agent.label} · Auto route: $task · ${provider.label} · ${profile.model}]\\n${result.second}"
                 }
+                UltronAgentRuntime.record(context, agentPlan.agent, provider.id, "failure", duration)
                 failures.add("${provider.label}: ${result.second}")
             }
         }
 
         if (UltronLocalAi.isModelDownloaded(context)) {
+            val startedAt = System.currentTimeMillis()
             try {
-                val local = UltronLocalAi.ask(context, prompt, history)
+                val local = UltronLocalAi.ask(context, routedPrompt, history)
+                UltronAgentRuntime.record(context, agentPlan.agent, "local-qwen3", "success", System.currentTimeMillis() - startedAt)
                 val fallbackNote = if (failures.isEmpty()) "" else
                     "\\n\\n[Online providers unavailable; using offline model.]"
-                return "[Local AI · Qwen3-0.6B · on-device]${fallbackNote}\\n${local}"
+                return "[Agent: ${agentPlan.agent.label} · Local AI · Qwen3-0.6B · on-device]${fallbackNote}\\n${local}"
             } catch (error: Exception) {
+                UltronAgentRuntime.record(context, agentPlan.agent, "local-qwen3", "failure", System.currentTimeMillis() - startedAt)
                 failures.add("Local AI: ${error.cause?.message ?: error.message ?: "could not start"}")
             }
         }
